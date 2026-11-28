@@ -1,95 +1,205 @@
-# SupportFlow
+ <p align="center">
+  <img src="https://media.giphy.com/media/v1.Y2lkPWVjZjA1ZTQ3NWV3czk5aWJ1MWZyOGVncTB2eWhnNHlueTZ2azVudGcxNDJ6Ym9xMyZlcD12MV9naWZzX3NlYXJjaCZjdD1n/40qxxf2K811TIS85Sn/giphy.gif" width="90" height="60" alt="SupportFlow Header"/>
+</p>
 
-Plataforma de help desk / ITSM com papéis, fluxo de tickets, SLA, gestão de usuários e analytics.
-Projeto pessoal com foco em segurança. Veja [SECURITY.md](SECURITY.md).
+<h1 align="center">🎫 SupportFlow</h1>
 
-## Funcionalidades
+<p align="center">
+  <b>IT Service Management & Support Ticket Platform</b>
+  <br>
+  Ticket Workflows · Role-Based Access · SLA Management · Operational Analytics
+</p>
 
-- **Autenticação:** login com JWT de acesso curto (15 min) e refresh em cookie `HttpOnly` com rotação e detecção de reuso.
-- **Papéis:** solicitante, técnico e administrador, com regras de acesso aplicadas no servidor.
-- **Tickets:** criação, comentários (com notas internas), prioridade, atribuição, máquina de estados e histórico de auditoria.
-- **SLA:** prazos de primeira resposta e resolução por prioridade, com pausa em "aguardando solicitante".
-- **Usuários (admin):** criar, desativar, mudar papel, redefinir senha. Troca da própria senha.
-- **Analytics (equipe):** volumes, cumprimento de SLA, tempos médios, fila por status/prioridade e carga por técnico.
-- **Frontend:** HTML/CSS/JS puro (sem build), com CSP restritivo.
+<p align="center">
+  <a href="https://github.com/felipe2008pg1/SupportFlow">
+    <img src="https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge&logo=github&logoColor=FFFFFF" alt="GitHub Repository"/>
+  </a>
+  <img src="https://img.shields.io/badge/Status-In%20Development-F59E0B?style=for-the-badge&labelColor=0D1117" alt="In Development"/>
+  <img src="https://img.shields.io/badge/Language-English%20Only-2563EB?style=for-the-badge&labelColor=0D1117" alt="English Only"/>
+</p>
 
-## Estrutura
+<br>
 
-```
-backend/    API FastAPI, modelos SQLAlchemy, migrations Alembic, testes
-frontend/   Interface web estática (servida pelo nginx no Docker)
-docker-compose.yml, setup.ps1
-```
+> [!IMPORTANT]
+> **🚧 ACTIVE DEVELOPMENT — RELEASE DELAYED**
+>
+> SupportFlow is currently under development and does not have a confirmed release date. Development is progressing more slowly because my current priority is automating and improving another project: **[Portfolio](https://github.com/felipe2008pg1/portfolio)**. SupportFlow will receive more development time once that work is further along.
+>
+> **🌎 ENGLISH ONLY — NO PORTUGUESE SUPPORT**
+>
+> This repository is maintained **exclusively in English**. Documentation, README content, code comments, and project-facing written content are intended to remain in English. **Portuguese language support is not planned for this project.**
 
-## Rodando com Docker
+---
 
-Requer Docker Desktop.
+## 🧭 Overview
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\setup.ps1      # cria backend\.env com segredos aleatórios
-docker compose up -d --build
-docker compose exec api alembic upgrade head
-docker compose exec api python -m app.cli create-admin voce@exemplo.com
-```
+**SupportFlow** is a role-based IT Service Management (ITSM) platform designed to centralize internal support requests, organize ticket lifecycles, manage service-level agreements (SLAs), assign technicians, and provide visibility into support operations.
 
-Frontend: http://localhost:8080 · API: http://localhost:8000 (docs em `/docs` fora de produção).
+The goal is to replace scattered messages and manual tracking with a structured system where requests can be managed, responsibilities can be assigned, and operational performance can be monitored.
 
-## Rodando sem Docker (desenvolvimento, SQLite)
+> 🎯 **The vision:** transform internal IT support into a more organized, traceable, and measurable process, from ticket creation to resolution.
 
-Requer Python 3.12.
+The project explores practical software engineering concepts involving backend development, access control, workflow management, database design, and operational analytics.
 
-```powershell
-cd backend
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-# crie backend\.env com DATABASE_URL=sqlite:///./supportflow.db (veja .env.example)
-.\.venv\Scripts\python.exe -c "from app.db.base import Base; from app.db.session import engine; from app.models import user, refresh_token, ticket; Base.metadata.create_all(engine)"
-.\.venv\Scripts\python.exe -m app.cli create-admin voce@exemplo.com
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
-```
+---
 
-Em outro terminal, na pasta `frontend`: `..\backend\.venv\Scripts\python.exe -m http.server 8080`.
-O SQLite não aplica bloqueio de linha nem roda as migrations; use PostgreSQL para qualquer coisa além de desenvolvimento.
+## 🚧 Development status
 
-## Configuração (`backend/.env`)
-
-| Variável | Descrição |
+| Area | Status |
 |---|---|
-| `ENVIRONMENT` | `development`, `staging` ou `production` (produção desliga `/docs` e exige `DEBUG=false`) |
-| `DATABASE_URL` | DSN do banco (`postgresql+psycopg://...`) |
-| `SECRET_KEY` | Chave dos JWT, 32+ caracteres (gere com `openssl rand -hex 32`) |
-| `ALLOWED_ORIGINS` | Origens do frontend permitidas no CORS, separadas por vírgula |
-| `ALLOWED_HOSTS` | Hosts aceitos no header `Host` (padrão: `localhost,127.0.0.1`) |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` / `REFRESH_TOKEN_EXPIRE_DAYS` | Validade dos tokens |
+| Project development | In progress |
+| Release date | Not scheduled |
+| Current priority | Portfolio automation and improvements |
+| SupportFlow development | Continuing at a slower pace |
+| Language | English exclusively |
+| Portuguese localization | Not planned |
 
-## Testes e qualidade
+SupportFlow remains an active project, but it is not my primary development focus right now. I am prioritizing automation and improvements to my [Portfolio project](https://github.com/felipe2008pg1/portfolio) before dedicating more time to SupportFlow.
 
-```powershell
-cd backend
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe -m ruff check .
+No release date is being promised until the implementation is sufficiently mature.
+
+---
+
+## ✨ Planned capabilities
+
+### 🎫 Ticket management
+
+| Capability | Purpose |
+|---|---|
+| 📝 Support requests | Centralize internal IT support tickets. |
+| 🔄 Ticket lifecycle | Track requests throughout their workflow. |
+| 👨‍💻 Technician assignments | Establish ownership of support requests. |
+| ⏱️ SLA management | Monitor service-level commitments and deadlines. |
+| 📋 Ticket tracking | Maintain visibility into status, priority, and responsibility. |
+
+### 🔐 Role-based access control
+
+The platform is designed around distinct user responsibilities.
+
+| Role | Intended responsibility |
+|---|---|
+| 👤 Requester | Submit support requests and track progress. |
+| 🛠️ Technician | Handle assigned tickets and resolve technical issues. |
+| 🛡️ Administrator | Oversee users, assignments, workflows, and system operations. |
+
+The final permissions and capabilities will depend on the implemented authorization rules.
+
+### 📊 Operational analytics
+
+Potential reporting dimensions include:
+
+- Ticket volume by status and priority.
+- Technician workload and assignment distribution.
+- SLA compliance and overdue requests.
+- Average ticket resolution time.
+- Trends in internal support demand.
+
+These are planned analytical directions, not a guarantee that every metric is already implemented.
+
+---
+
+## 🏗️ Architecture and engineering
+
+The intended system design centers on the following domain concepts:
+
+- **Users and roles:** identities, responsibilities, and permissions.
+- **Tickets:** support requests, priorities, statuses, and lifecycle transitions.
+- **Assignments:** ownership and responsibility for individual requests.
+- **SLAs:** service targets and deadline tracking.
+- **Analytics:** operational indicators derived from ticket data.
+
+The goal is to maintain clear separation between business logic, authorization, data persistence, and the application interface.
+
+---
+
+## 🔒 Security principles
+
+Security is an important consideration for a system handling internal support operations.
+
+The implementation should prioritize:
+
+- 🔐 Server-side authorization for protected operations.
+- 👥 Role-based access control with explicitly defined permissions.
+- 🧾 Input validation and safe data handling.
+- 🗄️ Database constraints and consistent relationships.
+- 🚫 Safe error handling without leaking internal implementation details.
+- 🔑 Secure password hashing if password-based authentication is implemented.
+- 🛡️ Least-privilege access and protection of sensitive configuration.
+
+Specific controls will be documented as implemented only after they have been verified in the codebase.
+
+---
+
+## 🛠️ Technology stack
+
+The technology badges and setup instructions will reflect the actual implementation as the project develops.
+
+The following are examples of technologies that may be used in a Python-based implementation, not a verified inventory of the current repository.
+
+<p align="left">
+  <img src="https://img.shields.io/badge/Python-FFD43B?style=for-the-badge&logo=python&logoColor=3776AB" alt="Python"/>
+  <img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=FFFFFF" alt="FastAPI"/>
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=FFFFFF" alt="PostgreSQL"/>
+  <img src="https://img.shields.io/badge/SQLAlchemy-D71F00?style=for-the-badge&logo=sqlalchemy&logoColor=FFFFFF" alt="SQLAlchemy"/>
+  <img src="https://img.shields.io/badge/Pytest-0A9EDC?style=for-the-badge&logo=pytest&logoColor=FFFFFF" alt="Pytest"/>
+  <img src="https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=FFFFFF" alt="Git"/>
+</p>
+
+---
+
+## 🧪 Testing and quality
+
+As development progresses, important testing areas include:
+
+- Ticket creation, updates, assignment, and resolution.
+- Authentication and authorization boundaries.
+- SLA calculations and overdue-ticket handling.
+- Invalid input and error handling.
+- Database integrity and transaction consistency.
+- Concurrent updates and assignment conflicts.
+
+Test coverage and passing results will be documented as the corresponding tests are implemented and verified.
+
+---
+
+## 🚀 Getting started
+
+SupportFlow is under active development. Installation instructions will be finalized as the project structure and execution workflow stabilize.
+
+To access the source code:
+
+```bash
+git clone https://github.com/felipe2008pg1/SupportFlow.git
+cd SupportFlow
 ```
 
-O CI (GitHub Actions) roda `ruff`, `bandit`, `pip-audit`, os testes e verificações do frontend a cada push e pull request.
+Check the repository for the current dependency files, environment configuration, and application entry point before attempting to run the project.
 
-## API (resumo)
+**Do not commit secrets, credentials, or production environment variables.**
 
-`/auth/login|refresh|logout` · `/users/me`, `/users/me/password` · `/users` (admin) · `/tickets`, `/tickets/{id}`,
-`/tickets/{id}/status|assign|comments|events` · `/analytics/summary`.
+---
 
-## Política de SLA
+## 📌 Project priorities
 
-| Prioridade | 1ª resposta | Resolução |
-|---|---|---|
-| Crítica | 15 min | 4 h |
-| Alta | 1 h | 8 h |
-| Média | 4 h | 24 h |
-| Baixa | 8 h | 72 h |
+The project aims to demonstrate practical engineering skills through:
 
-Relógio corrido (sem horário comercial). Configurável em `backend/app/core/sla.py`.
+- Maintainable backend architecture.
+- Role-based authorization.
+- Relational data modeling.
+- Structured business workflows.
+- SLA tracking and operational analytics.
+- Automated testing and secure development practices.
 
-## Produção
+Development will continue as time becomes available, with the immediate priority remaining the automation and improvement of the Portfolio project.
 
-Antes de publicar, leia a seção de riscos do [SECURITY.md](SECURITY.md): TLS + HSTS no proxy, `ENVIRONMENT=production`,
-`ALLOWED_HOSTS`/`ALLOWED_ORIGINS` reais, rate limit compartilhado e gerenciador de segredos.
+---
+
+<p align="center">
+  <b>SupportFlow</b>
+  <br>
+  <sub>Structured Support. Clear Ownership. Measurable Operations.</sub>
+  <br><br>
+  <a href="https://github.com/felipe2008pg1/SupportFlow">View Repository</a>
+  &nbsp; · &nbsp;
+  <a href="https://github.com/felipe2008pg1/portfolio">Current Development Priority: Portfolio</a>
+</p>
