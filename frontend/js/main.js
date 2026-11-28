@@ -1,34 +1,120 @@
-// API base URL is hardcoded for local development. Once we introduce
-// environment-specific builds (staging/production), this will be injected
-// at build/deploy time instead of hardcoded here.
-const API_BASE_URL = "http://localhost:8000";
+import { logout, restoreSession, setOnSessionExpired } from "./api.js";
+import { h } from "./dom.js";
+import { ROLE, errorBox, isStaff } from "./ui.js";
+import { render as renderAccount } from "./views/account.js";
+import { render as renderAnalytics } from "./views/analytics.js";
+import { render as renderLogin } from "./views/login.js";
+import { render as renderTicket } from "./views/ticket.js";
+import { render as renderNewTicket, renderList } from "./views/tickets.js";
+import { render as renderUsers } from "./views/users.js";
 
-async function checkApiHealth() {
-  const statusEl = document.getElementById("api-status");
+const shell = document.getElementById("shell");
+const app = document.getElementById("app");
 
-  try {
-    const response = await fetch(`${API_BASE_URL}/health`, {
-      method: "GET",
-      // No credentials are sent: this is a public, unauthenticated check.
-      credentials: "omit",
-    });
+const state = { user: null };
+let renderToken = 0;
 
-    if (!response.ok) {
-      throw new Error(`Unexpected status: ${response.status}`);
-    }
+const routes = [
+  [/^#\/login$/, renderLogin, false],
+  [/^#\/tickets\/new$/, renderNewTicket, true],
+  [/^#\/tickets\/([0-9a-fA-F-]{36})$/, renderTicket, true],
+  [/^#\/tickets$/, renderList, true],
+  [/^#\/analytics$/, renderAnalytics, true],
+  [/^#\/users$/, renderUsers, true],
+  [/^#\/account$/, renderAccount, true],
+];
 
-    const data = await response.json();
+const ctx = {
+  flash: null, // one-shot message shown on the login screen
+  get user() {
+    return state.user;
+  },
+  setUser(user) {
+    state.user = user;
+    renderShell();
+  },
+  navigate(hash) {
+    if (location.hash === hash) route();
+    else location.hash = hash;
+  },
+};
 
-    // textContent (not innerHTML) — never render server data as HTML.
-    statusEl.textContent = data.status === "ok" ? "Online" : "Unknown";
-    statusEl.className = data.status === "ok" ? "status-ok" : "status-error";
-  } catch (error) {
-    statusEl.textContent = "Unavailable";
-    statusEl.className = "status-error";
-    // Logged for local debugging only; never surface raw error details to
-    // the user (avoids leaking internal information).
-    console.error("Health check failed:", error);
-  }
+function renderShell() {
+  shell.replaceChildren();
+  if (!state.user) return;
+  shell.append(
+    h(
+      "header",
+      { class: "topbar" },
+      h("a", { class: "brand", href: "#/tickets" }, "SupportFlow"),
+      h(
+        "nav",
+        {},
+        h("a", { href: "#/tickets" }, "Tickets"),
+        isStaff(state.user) && h("a", { href: "#/analytics" }, "Analytics"),
+        state.user.role === "admin" && h("a", { href: "#/users" }, "Usuários"),
+      ),
+      h(
+        "div",
+        { class: "userbox" },
+        h("a", { href: "#/account" }, `${state.user.email} · ${ROLE[state.user.role]}`),
+        h(
+          "button",
+          {
+            class: "btn btn-small",
+            type: "button",
+            onClick: async () => {
+              await logout();
+              ctx.setUser(null);
+              ctx.navigate("#/login");
+            },
+          },
+          "Sair",
+        ),
+      ),
+    ),
+  );
 }
 
-document.addEventListener("DOMContentLoaded", checkApiHealth);
+async function route() {
+  const token = ++renderToken;
+  const hash = location.hash || "#/tickets";
+  let match = null;
+  for (const [re, fn, needsAuth] of routes) {
+    const m = hash.match(re);
+    if (m) {
+      match = { fn, needsAuth, params: m.slice(1) };
+      break;
+    }
+  }
+  if (!match) return ctx.navigate("#/tickets");
+  if (match.needsAuth && !state.user) return ctx.navigate("#/login");
+  if (!match.needsAuth && state.user) return ctx.navigate("#/tickets");
+
+  const view = h("section");
+  try {
+    await match.fn(view, ctx, ...match.params);
+  } catch (err) {
+    view.replaceChildren(errorBox(err));
+  }
+  if (token !== renderToken) return; // a newer navigation superseded this one
+  app.replaceChildren(view);
+  app.focus();
+}
+
+setOnSessionExpired(() => {
+  state.user = null;
+  renderShell();
+  ctx.navigate("#/login");
+});
+window.addEventListener("hashchange", route);
+
+(async () => {
+  try {
+    state.user = await restoreSession();
+  } catch {
+    state.user = null;
+  }
+  renderShell();
+  route();
+})();

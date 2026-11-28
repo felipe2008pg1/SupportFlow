@@ -1,11 +1,14 @@
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import JSONResponse
 
-from app.api import auth, users
+from app.api import analytics, auth, tickets, users
 from app.core.config import get_settings
-from app.core.middleware import SecurityHeadersMiddleware
+from app.core.middleware import BodySizeLimitMiddleware, SecurityHeadersMiddleware
+from app.services.errors import ServiceError
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -25,19 +28,32 @@ app = FastAPI(
 app.add_middleware(SecurityHeadersMiddleware)
 
 # CORS is explicit and origin-scoped: no wildcard, methods/headers limited
-# to what is actually used. allow_credentials stays False until session
-# cookies are introduced, at which point allow_origins="*" would become
-# invalid anyway per the CORS spec.
+# to what is actually used. Credentials are required for the HttpOnly
+# refresh cookie, which is why wildcard origins are never acceptable here.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["Content-Type", "Authorization"],
 )
 
+# Added last = outermost: bad Host headers and oversized bodies are rejected
+# before any other processing happens.
+app.add_middleware(BodySizeLimitMiddleware, max_bytes=1_048_576)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.trusted_hosts)
+
 app.include_router(auth.router)
 app.include_router(users.router)
+app.include_router(tickets.router)
+app.include_router(analytics.router)
+
+
+@app.exception_handler(ServiceError)
+async def service_error_handler(_: Request, exc: ServiceError) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code, content={"detail": exc.detail}, headers=exc.headers
+    )
 
 
 @app.get("/health", tags=["system"])

@@ -113,6 +113,15 @@ def rotate_session(db: Session, raw_refresh: str) -> tuple[str, int, str]:
     return access, expires_in, new_raw
 
 
+def revoke_all_sessions(db: Session, user_id: uuid.UUID) -> None:
+    """Invalidate every refresh token of a user (does not commit)."""
+    db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=_now())
+    )
+
+
 def end_session(db: Session, raw_refresh: str) -> None:
     row = db.scalar(
         select(RefreshToken).where(RefreshToken.token_hash == hash_refresh_token(raw_refresh))

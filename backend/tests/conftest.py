@@ -8,6 +8,7 @@ import os
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://test:test@localhost:5432/test")
 os.environ.setdefault("SECRET_KEY", "test-secret-key-0123456789-abcdefghijkl")
 os.environ.setdefault("ALLOWED_ORIGINS", "http://localhost:8080")
+os.environ.setdefault("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver")
 
 import pytest  # noqa: E402
 from sqlalchemy import create_engine  # noqa: E402
@@ -15,6 +16,7 @@ from sqlalchemy.orm import sessionmaker  # noqa: E402
 
 from app.db.base import Base  # noqa: E402
 from app.models.refresh_token import RefreshToken  # noqa: E402,F401
+from app.models.ticket import Ticket, TicketComment, TicketEvent  # noqa: E402,F401
 from app.models.user import User  # noqa: E402,F401
 
 
@@ -57,6 +59,7 @@ def client():
 
     ratelimit.login_by_account.clear()
     ratelimit.login_by_ip.clear()
+    ratelimit.password_change.clear()
     app.dependency_overrides[get_db] = override_get_db
     with TestClient(app, base_url="http://localhost") as c:
         c.session_factory = Session

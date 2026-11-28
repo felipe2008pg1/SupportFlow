@@ -35,4 +35,50 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["Permissions-Policy"] = (
             "geolocation=(), microphone=(), camera=()"
         )
+        # API responses carry private data: never let browsers/proxies store them.
+        response.headers.setdefault("Cache-Control", "no-store")
         return response
+
+
+class BodySizeLimitMiddleware:
+    """Rejects oversized request bodies before they are read (CWE-770).
+
+    Enforced on the declared Content-Length (the HTTP server guarantees the
+    body matches it). Chunked uploads have no declared size, so they are
+    refused with 411 on methods that carry a body; no legitimate client of
+    this JSON API needs them.
+    """
+
+    _BODY_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+    def __init__(self, app, max_bytes: int = 1_048_576) -> None:
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        headers = {k.lower(): v for k, v in scope["headers"]}
+        length = headers.get(b"content-length")
+        if length is not None:
+            try:
+                too_big = int(length) > self.max_bytes
+            except ValueError:
+                await self._reject(scope, receive, send, 400, "Invalid Content-Length")
+                return
+            if too_big:
+                await self._reject(scope, receive, send, 413, "Request body too large")
+                return
+        elif scope["method"] in self._BODY_METHODS and b"chunked" in headers.get(
+            b"transfer-encoding", b""
+        ).lower():
+            await self._reject(scope, receive, send, 411, "Content-Length required")
+            return
+        await self.app(scope, receive, send)
+
+    @staticmethod
+    async def _reject(scope, receive, send, status: int, detail: str) -> None:
+        from starlette.responses import JSONResponse
+
+        await JSONResponse({"detail": detail}, status_code=status)(scope, receive, send)

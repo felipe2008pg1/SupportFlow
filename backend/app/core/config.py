@@ -38,12 +38,17 @@ class Settings(BaseSettings):
     # with credentials, per OWASP CORS guidance.
     allowed_origins: str = Field(default="")
 
+    # Comma-separated hostnames this API answers to (Host header allow-list,
+    # defends against Host header injection / DNS rebinding). Set the real
+    # domain(s) in production, e.g. ALLOWED_HOSTS=api.example.com
+    allowed_hosts: str = Field(default="localhost,127.0.0.1")
+
     database_url: str = Field(
         ...,
         description="PostgreSQL DSN, e.g. postgresql+psycopg://user:pass@host:5432/db",
     )
 
-        # Signs access tokens (HS256). Required, >= 32 chars, no placeholder values.
+    # Signs access tokens (HS256). Required, >= 32 chars, no placeholder values.
     secret_key: str = Field(..., min_length=32)
     access_token_expire_minutes: int = Field(default=15, ge=1, le=60)
     refresh_token_expire_days: int = Field(default=7, ge=1, le=30)
@@ -77,6 +82,10 @@ class Settings(BaseSettings):
     def cookie_secure(self) -> bool:
         # Secure cookies need HTTPS; keep plain-HTTP local dev working.
         return self.environment != "development"
+
+    @property
+    def trusted_hosts(self) -> List[str]:
+        return [host.strip() for host in self.allowed_hosts.split(",") if host.strip()]
 
     @property
     def cors_origins(self) -> List[str]:

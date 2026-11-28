@@ -56,5 +56,4 @@ class User(Base):
         return normalized
 
     def __repr__(self) -> str:
-        role = self.role.value if self.role else None
-        return f"<User id={self.id} email={self.email!r} role={role} is_active={self.is_active}>"
+        return f"<User id={self.id} email={self.email!r} role={self.role.value if self.role else None} is_active={self.is_active}>"

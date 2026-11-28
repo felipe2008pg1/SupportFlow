@@ -7,7 +7,7 @@ from app.core.security import hash_password
 from app.models.user import User
 
 
-def _make_user(db_session, email="user@example.com", password="correct horse battery staple"):  # noqa: S107
+def _make_user(db_session, email="user@example.com", password="correct horse battery staple"):
     user = User(email=email, hashed_password=hash_password(password))
     db_session.add(user)
     db_session.commit()
@@ -50,8 +50,6 @@ def test_password_is_never_stored_in_plaintext(db_session):
 def test_repr_does_not_leak_password_hash(db_session):
     user = _make_user(db_session, email="repr@example.com")
     assert user.hashed_password not in repr(user)
-
-
 
 def test_role_defaults_to_requester(db_session):
     from app.models.user import Role

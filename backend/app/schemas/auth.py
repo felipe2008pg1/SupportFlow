@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -25,3 +26,4 @@ class UserOut(BaseModel):
     email: str
     role: Role
     is_active: bool
+    created_at: datetime

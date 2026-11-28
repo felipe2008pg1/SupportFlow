@@ -19,3 +19,7 @@ htmlcov/
 .vscode/
 .idea/
 .DS_Store
+
+backend/supportflow.db
+
+backend/supportflow.db
