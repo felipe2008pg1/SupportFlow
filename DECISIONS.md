@@ -1,0 +1,17 @@
+# DECISIONS.md — technical decisions and why
+
+- **D1 Tokens.** Access JWT (15 min) kept in JS memory only; refresh token = opaque random, SHA-256 hashed in DB, HttpOnly+SameSite=Strict cookie scoped to `/auth`, rotated on use; replaying a rotated token revokes the whole family (`family_id`). Frontend refresh is single-flight (parallel refreshes would trigger reuse detection). Trade-off: two tabs can still race and log out.
+- **D2 Role/active read from DB each request**, not from JWT claims → deactivation and role changes apply instantly.
+- **D3 Authorization inside queries.** `visible_to(user)` is part of every ticket SELECT; missing and forbidden tickets both 404 (no existence leak). Role-only checks (e.g. non-staff on assign) return 403 before lookup.
+- **D4 Enums as VARCHAR + CHECK** (`native_enum=False`), so adding a value is a plain migration (no `ALTER TYPE`).
+- **D5 Ticket state machine on the server**, full graph for staff, 3-transition subset for requesters; staff starting work auto-claims unassigned tickets; client `NEXT` map in `views/ticket.js` is only a UI hint.
+- **D6 SLA model.** Wall-clock (no business hours — assumption, easy to change in `core/sla.py`); due dates stored (filterable in SQL), status computed on read; `waiting` pauses; first response = first *public* staff comment or staff status change by someone other than the requester; reopen does not reset the clock; changing priority recomputes from `created_at`. Backfill in 0004 duplicates the policy table (keep in sync).
+- **D7 Concurrency.** `SELECT … FOR UPDATE` on ticket/user mutations (no-op on SQLite). Admin changes lock all active admins first, ordered by id (no deadlock), enabling the "last active admin" guard. Admin cannot modify self.
+- **D8 Rate limiting in memory** (`core/ratelimit.py`), failure-count sliding window; fails open under memory pressure (10k keys). Single process only → Redis needed for scale-out (TODO).
+- **D9 No public registration.** Accounts are created by an admin (API/UI) or `python -m app.cli create-admin` (password via prompt, never argv).
+- **D10 Frontend: vanilla JS, no build.** DOM built with `h()` (text nodes only); CI forbids HTML-string sinks; CSP `style-src 'self'` → sizes set through CSSOM; UI strings pt-BR in `js/ui.js`.
+- **D11 Request size.** Limit enforced on declared `Content-Length` (1 MiB → 413); chunked bodies on POST/PUT/PATCH/DELETE → 411. Responses from these outer middlewares (and TrustedHost 400) carry neither CORS nor security headers (acceptable; browser shows a CORS-style error for 413).
+- **D12 SQLite for dev/tests only.** `GUID` is a custom TypeDecorator so models run on both; tests use in-memory SQLite + `StaticPool` and a `get_db` override. Alembic migrations are PostgreSQL-only (PG UUID, `make_interval`). Analytics uses a dialect switch (`extract(epoch…)` vs `julianday`). Anything PG-specific must be verified against real PG.
+- **D13 Password change does not revoke the already-issued access token** (≤15 min); it revokes all refresh tokens and the UI logs the user out.
+- **D14 Analytics scoping.** Technicians see aggregates over the tickets they can see (`visible_to`); breach counts mirror `compute_sla` (running = not closed, not paused); averages use created→first_response and created→resolved; daily series is UTC, zero-filled, `days+1` points.
+- **D15 Host allow-list** default `localhost,127.0.0.1` (`ALLOWED_HOSTS`); must be set to the real domain in production. **D16 `Cache-Control: no-store`** on all API responses.
