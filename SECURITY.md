@@ -34,7 +34,7 @@ Method: manual code review, static analysis (`bandit`), dependency auditing (`pi
 1. **HTTPS/HSTS are not configured in the repository.** A TLS-enabled proxy (with HSTS) is mandatory in production; only then does the `Secure` cookie attribute take effect.
 2. **In-memory rate limiting:** applies to a single process and resets on restart. Multiple replicas require shared storage (e.g., Redis).
 3. **Client IP behind a proxy:** without `--proxy-headers`/`--forwarded-allow-ips` configured, IP-based rate limiting would see the proxy's IP address.
-4. **MFA (TOTP) is optional** (not enforced for technicians/admins), and there is no "forgot password" flow (password resets are performed by an admin).
+4. **MFA (TOTP) is mandatory for technicians/admins in production** (`MFA_REQUIRED_FOR_STAFF`); first-time enrolment is protected only by the password (D19), and there is no "forgot password" flow (password resets are performed by an admin).
 5. **Password changes do not invalidate the current access token** (valid for up to 15 minutes); account deactivation and role changes take effect immediately.
 6. **Two browser tabs refreshing the session simultaneously** may trigger reuse detection and log the user out (a side effect of the security mechanism).
 7. **Database uses a single user** that owns the schema. A separate user for migrations and a lower-privilege user for the application are recommended.
@@ -47,7 +47,7 @@ Method: manual code review, static analysis (`bandit`), dependency auditing (`pi
 ## 4. Recommendations
 
 - Before deployment: TLS + HSTS, `ENVIRONMENT=production`, actual `ALLOWED_HOSTS`/`ALLOWED_ORIGINS` values, a unique `SECRET_KEY`, and Redis-based rate limiting.
-- Make MFA mandatory for technicians/admins, rotate `MFA_ENCRYPTION_KEY`, and implement email-based password recovery.
+- Rotate `MFA_ENCRYPTION_KEY` (MultiFernet) and implement email-based password recovery.
 - Pin images by digest and *GitHub Actions* by SHA; enable *secret scanning* and *code scanning* (CodeQL) on GitHub.
 - Conduct an independent penetration test before handling real third-party data.
 - Attachments (if added): validate file types and sizes, store files outside the web root, and scan them with antivirus software.
