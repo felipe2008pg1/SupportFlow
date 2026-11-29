@@ -64,7 +64,7 @@ def test_enable_with_bad_code_fails_and_good_code_returns_recovery_codes(client)
     codes = r.json()["recovery_codes"]
     assert r.status_code == 200 and len(codes) == 10 and len(set(codes)) == 10
     assert client.get("/users/me", headers=h).json()["mfa_enabled"] is True
-    assert client.get("/users/me/mfa", headers=h).json() == {"enabled": True, "recovery_codes_left": 10}
+    assert client.get("/users/me/mfa", headers=h).json() == {"enabled": True, "required": False, "recovery_codes_left": 10}
     with client.session_factory() as db:
         hashes = set(db.scalars(select(MfaRecoveryCode.code_hash)))
     assert not any(c.replace("-", "") in hashes for c in codes)  # only hashes stored

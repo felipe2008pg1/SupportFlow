@@ -123,6 +123,27 @@ function mfaCard(ctx) {
     const pw = pwInput();
     const code = codeInput();
     const proof = () => ({ password: pw.value, code: code.value.trim() });
+    const disableButton = h(
+      "button",
+      {
+        type: "button",
+        class: "btn",
+        onClick: async () => {
+          if (!window.confirm("Desativar o MFA? Todas as suas sessões serão encerradas.")) return;
+          try {
+            await request("/users/me/mfa/disable", { method: "POST", json: proof() });
+            // The server revoked every session.
+            await logout();
+            ctx.setUser(null);
+            ctx.flash = "MFA desativado. Entre novamente.";
+            ctx.navigate("#/login");
+          } catch (err) {
+            fail(err);
+          }
+        },
+      },
+      "Desativar MFA",
+    );
     return h(
       "div",
       {},
@@ -149,27 +170,7 @@ function mfaCard(ctx) {
           },
           "Gerar novos códigos de recuperação",
         ),
-        h(
-          "button",
-          {
-            type: "button",
-            class: "btn",
-            onClick: async () => {
-              if (!window.confirm("Desativar o MFA? Todas as suas sessões serão encerradas.")) return;
-              try {
-                await request("/users/me/mfa/disable", { method: "POST", json: proof() });
-                // The server revoked every session.
-                await logout();
-                ctx.setUser(null);
-                ctx.flash = "MFA desativado. Entre novamente.";
-                ctx.navigate("#/login");
-              } catch (err) {
-                fail(err);
-              }
-            },
-          },
-          "Desativar MFA",
-        ),
+        status.required ? h("p", { class: "muted" }, "Sua função exige MFA: ele não pode ser desativado. Em caso de perda do dispositivo, peça a um administrador para removê-lo.") : disableButton,
       ),
     );
   }

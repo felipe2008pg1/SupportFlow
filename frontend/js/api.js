@@ -87,11 +87,12 @@ export async function request(path, opts = {}) {
   return parse(res);
 }
 
-// Resolves to { user } on success, or { mfaToken } when the account needs a second factor.
+// Resolves to { user }, { mfaToken } (second factor needed) or { enrollmentToken } (staff must enrol MFA first).
 export async function login(email, password) {
   const res = await send("/auth/login", { method: "POST", json: { email, password }, auth: false });
   const body = await parse(res);
   if (body.mfa_required) return { mfaToken: body.mfa_token };
+  if (body.mfa_enrollment_required) return { enrollmentToken: body.enrollment_token };
   accessToken = body.access_token;
   return { user: await request("/users/me") };
 }
@@ -100,6 +101,23 @@ export async function loginWithMfa(mfaToken, code) {
   const res = await send("/auth/login/mfa", { method: "POST", json: { mfa_token: mfaToken, code }, auth: false });
   accessToken = (await parse(res)).access_token;
   return request("/users/me");
+}
+
+export async function startEnrollment(enrollmentToken) {
+  const res = await send("/auth/mfa-enrollment/setup", { method: "POST", json: { enrollment_token: enrollmentToken }, auth: false });
+  return parse(res);
+}
+
+// Confirms the first code: the server enables MFA and opens the session in the same call.
+export async function finishEnrollment(enrollmentToken, code) {
+  const res = await send("/auth/mfa-enrollment/enable", {
+    method: "POST",
+    json: { enrollment_token: enrollmentToken, code },
+    auth: false,
+  });
+  const body = await parse(res);
+  accessToken = body.access_token;
+  return { user: await request("/users/me"), recoveryCodes: body.recovery_codes };
 }
 
 export async function restoreSession() {

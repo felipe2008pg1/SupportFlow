@@ -33,4 +33,5 @@ class RecoveryCodesResponse(BaseModel):
 
 class MfaStatus(BaseModel):
     enabled: bool
+    required: bool
     recovery_codes_left: int

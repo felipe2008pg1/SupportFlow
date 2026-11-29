@@ -12,7 +12,7 @@ backend/app/
   db/                base.py session.py(engine, get_db) types.py(GUID, works on PG+SQLite)
   cli.py             create-admin
 backend/migrations/versions/  0001 users · 0002 refresh_tokens · 0003 tickets+comments+events · 0004 ticket SLA columns · 0005 MFA
-backend/tests/       138 tests (SQLite in-memory; fixture `client` overrides get_db; helpers: Actor in test_tickets.py, edit/now in test_sla.py)
+backend/tests/       152 tests (SQLite in-memory; fixture `client` overrides get_db; helpers: Actor in test_tickets.py, edit/now in test_sla.py)
 frontend/            index.html, css/style.css, js/{main,api,dom,ui}.js, js/views/{login,tickets,ticket,analytics,users,account}.js, nginx.conf
 docker-compose.yml   db(postgres:16.4-alpine, no host port) · api(:8000) · web(:8080); host ports bound to 127.0.0.1
 ```
@@ -27,7 +27,7 @@ TrustedHost (`ALLOWED_HOSTS`) → BodySizeLimit (1 MiB; chunked body → 411) �
 - `POST /auth/login` → `{access_token, expires_in}` (JWT HS256, 15 min, claims sub/iss/iat/exp/jti/typ) + `refresh_token` cookie (opaque 384-bit, stored as SHA-256 in `refresh_tokens`, HttpOnly, SameSite=Strict, Path=/auth, Secure unless `ENVIRONMENT=development`, 7 days).
 - `POST /auth/refresh`: Origin must be in CORS origins; rotates token (same `family_id`); reuse of a revoked token revokes the whole family. `POST /auth/logout` revokes the family.
 - Login failures: identical 401, dummy-hash timing equalisation; limiter 5 fails/15 min per ip+email-hash, 30/15 min per ip (in-memory). Password change: 5 fails/15 min per user. Passwords 12–128 chars.
-- **MFA:** if `users.mfa_enabled`, `/auth/login` returns `{mfa_required, mfa_token}` (JWT `typ=mfa`, 5 min, no cookie); `POST /auth/login/mfa {mfa_token, code}` (TOTP or recovery code) issues the session. See DECISIONS D17/D18.
+- **MFA:** if `users.mfa_enabled`, `/auth/login` returns `{mfa_required, mfa_token}` (JWT `typ=mfa`, 5 min, no cookie); `POST /auth/login/mfa {mfa_token, code}` (TOTP or recovery code) issues the session. If policy requires MFA (`staff_mfa_enforced`) and a technician/admin is not enrolled, `/auth/login` returns `{mfa_enrollment_required, enrollment_token}` (`typ=mfa_enroll`, 10 min) and `/auth/mfa-enrollment/{setup,enable}` enrol + open the session. See DECISIONS D17–D19.
 - Password change/reset, deactivation, role change → all user's refresh tokens revoked. Access token of a deactivated user stops working immediately (DB check per request).
 
 ## Data model (key columns)
@@ -49,7 +49,7 @@ TrustedHost (`ALLOWED_HOSTS`) → BodySizeLimit (1 MiB; chunked body → 411) �
 First response / resolution: critical 15m/4h, high 1h/8h, medium 4h/24h, low 8h/72h. `due = created_at + window + paused_seconds`. `waiting` pauses (sla_paused_at); leaving it adds elapsed to paused_seconds and recomputes. First response = first public comment or status change by staff who is not the requester. Statuses: ok, at_risk(≤20% window left), breached, met, met_late, paused, not_applicable. Computed on read (`Ticket.sla` property); `GET /tickets?overdue=true` filters in SQL.
 
 ## API (all JSON)
-`/auth/{login,login/mfa,refresh,logout}` · `GET /users/me/mfa`, `POST /users/me/mfa/{setup,enable,disable,recovery-codes}`, admin `POST /users/{id}/mfa/reset` · `GET /users/me` · `POST /users/me/password` · admin: `POST|GET /users`, `GET|PATCH /users/{id}`, `POST /users/{id}/reset-password` ·
+`/auth/{login,login/mfa,mfa-enrollment/setup,mfa-enrollment/enable,refresh,logout}` · `GET /users/me/mfa`, `POST /users/me/mfa/{setup,enable,disable,recovery-codes}`, admin `POST /users/{id}/mfa/reset` · `GET /users/me` · `POST /users/me/password` · admin: `POST|GET /users`, `GET|PATCH /users/{id}`, `POST /users/{id}/reset-password` ·
 `POST|GET /tickets` (filters: status, priority, assigned_to_me, overdue, limit≤100, offset), `GET|PATCH /tickets/{id}` (PATCH = priority), `POST /tickets/{id}/{status|assign|comments}`, `GET /tickets/{id}/{comments|events}` ·
 `GET /analytics/summary?days=1..365` (staff; technician scoped to visible tickets) · `GET /health`.
 
@@ -57,7 +57,7 @@ First response / resolution: critical 15m/4h, high 1h/8h, medium 4h/24h, low 8h/
 Hash router in `js/main.js` (`#/login`, `#/tickets`, `#/tickets/new`, `#/tickets/<uuid>`, `#/analytics`, `#/users`, `#/account`). `js/api.js`: `API_BASE_URL` hard-coded `http://localhost:8000`, token in memory, single-flight refresh on 401, `credentials: "include"`. UI permission checks are hints only; the server enforces. nginx CSP: `default-src 'self'; connect-src 'self' http://localhost:8000; form-action 'self'; frame-ancestors 'none'` (hard-coded origin).
 
 ## Config (`backend/.env`, see `.env.example`)
-ENVIRONMENT, DEBUG, ALLOWED_ORIGINS, ALLOWED_HOSTS(default localhost,127.0.0.1), DATABASE_URL, SECRET_KEY(≥32, placeholders rejected), ACCESS_TOKEN_EXPIRE_MINUTES(1–60), REFRESH_TOKEN_EXPIRE_DAYS(1–30), MFA_ENCRYPTION_KEY (Fernet; required in production), MFA_ISSUER, POSTGRES_USER/PASSWORD/DB (compose only).
+ENVIRONMENT, DEBUG, ALLOWED_ORIGINS, ALLOWED_HOSTS(default localhost,127.0.0.1), DATABASE_URL, SECRET_KEY(≥32, placeholders rejected), ACCESS_TOKEN_EXPIRE_MINUTES(1–60), REFRESH_TOKEN_EXPIRE_DAYS(1–30), MFA_ENCRYPTION_KEY (Fernet; required in production), MFA_ISSUER, MFA_REQUIRED_FOR_STAFF, POSTGRES_USER/PASSWORD/DB (compose only).
 
 ## Testing/CI
 pytest on SQLite only. PostgreSQL paths (migrations 0001–0004 incl. backfill, analytics `extract(epoch…)`, `date()`, FOR UPDATE) were verified **manually** once, not in CI. Frontend e2e (jsdom + real API) was run ad hoc in the assistant sandbox and is **not in the repo**. CI: ruff, bandit, pip-audit, pytest, frontend syntax + unsafe-DOM-sink grep.

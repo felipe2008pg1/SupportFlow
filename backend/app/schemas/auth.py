@@ -28,6 +28,28 @@ class MfaChallenge(BaseModel):
     expires_in: int
 
 
+class MfaEnrollmentChallenge(BaseModel):
+    """Returned by /auth/login for staff who must enrol MFA before getting a session."""
+
+    mfa_enrollment_required: Literal[True] = True
+    enrollment_token: str
+    expires_in: int
+
+
+class EnrollmentSetupRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enrollment_token: str = Field(min_length=1, max_length=2048)
+
+
+class EnrollmentEnableRequest(EnrollmentSetupRequest):
+    code: str = Field(min_length=6, max_length=32)
+
+
+class EnrollmentResult(TokenResponse):
+    recovery_codes: list[str]
+
+
 class MfaLoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

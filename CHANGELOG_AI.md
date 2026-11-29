@@ -64,3 +64,16 @@ P0 verification (README restored? CI green? browser test of PATCH flows), then *
 
 ### Unfinished / next
 MFA is optional, not enforced for staff (see `TODO.md` P1). No QR code (manual key entry). Browser test of MFA screens not done.
+
+## Session 2b — 2026-11-29 (MFA enforced for staff)
+
+### Implemented
+- `MFA_REQUIRED_FOR_STAFF` (empty = on in production, off otherwise; `Settings.staff_mfa_enforced`). Technicians/admins without MFA get `{mfa_enrollment_required, enrollment_token}` (JWT `typ=mfa_enroll`, 10 min) from `/auth/login` and **no session**.
+- `POST /auth/mfa-enrollment/setup` and `/enable` (token-authenticated); `enable` confirms the first code, returns recovery codes **and opens the session** (cookie + access token).
+- `rotate_session` refuses unenrolled staff when policy applies (policy turned on / role promoted after login); `disable` is 403 for roles that require MFA; `GET /users/me/mfa` gained `required`.
+- Frontend: forced-enrolment screen on login (secret, code, recovery codes), MFA card hides "Desativar" when required.
+- Tests: `test_mfa_enforcement.py` (13) → 152 total; ruff, bandit, pip-audit clean.
+- Fixed test pollution in `test_health.py` (production Settings stayed cached for later tests; now `monkeypatch.undo()` before rebuilding).
+
+### Changed
+- `api.login()` may also resolve `{enrollmentToken}`. `MfaStatus` response has `required`.

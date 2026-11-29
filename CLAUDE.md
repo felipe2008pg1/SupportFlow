@@ -14,7 +14,7 @@ SupportFlow: role-based IT help desk / ITSM (tickets, SLA, users, analytics). Pe
 
 ## Commands (run from `backend/`)
 ```
-pytest -q                      # 138 tests, SQLite in-memory; env defaults set in tests/conftest.py
+pytest -q                      # 152 tests, SQLite in-memory; env defaults set in tests/conftest.py
 ruff check .                   # must pass (E501 ignored)
 bandit -q -r app -ll ; pip-audit -r requirements.txt
 alembic upgrade head           # PostgreSQL only (migrations use PG types/functions)

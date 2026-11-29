@@ -6,10 +6,26 @@ from sqlalchemy.orm import Session
 
 from app.core import ratelimit
 from app.core.config import get_settings
-from app.core.tokens import TokenError, create_mfa_token, decode_mfa_token
+from app.core.tokens import (
+    TokenError,
+    create_enrollment_token,
+    create_mfa_token,
+    decode_enrollment_token,
+    decode_mfa_token,
+)
 from app.db.session import get_db
 from app.models.user import User
-from app.schemas.auth import LoginRequest, MfaChallenge, MfaLoginRequest, TokenResponse
+from app.schemas.auth import (
+    EnrollmentEnableRequest,
+    EnrollmentResult,
+    EnrollmentSetupRequest,
+    LoginRequest,
+    MfaChallenge,
+    MfaEnrollmentChallenge,
+    MfaLoginRequest,
+    TokenResponse,
+)
+from app.schemas.mfa import MfaSetupResponse
 from app.services import auth as service
 from app.services import mfa as mfa_service
 
@@ -72,13 +88,13 @@ def _email_tag(email: str) -> str:
     return hashlib.sha256(email.strip().lower().encode()).hexdigest()[:12]
 
 
-@router.post("/login", response_model=TokenResponse | MfaChallenge)
+@router.post("/login", response_model=TokenResponse | MfaChallenge | MfaEnrollmentChallenge)
 def login(
     body: LoginRequest,
     request: Request,
     response: Response,
     db: Session = Depends(get_db),
-) -> TokenResponse | MfaChallenge:
+) -> TokenResponse | MfaChallenge | MfaEnrollmentChallenge:
     _no_store(response)
     ip = _client_ip(request)
     tag = _email_tag(body.email)
@@ -109,6 +125,12 @@ def login(
         token, expires_in = create_mfa_token(user.id)
         audit.info("login_mfa_challenge user_id=%s ip=%s", user.id, ip)
         return MfaChallenge(mfa_token=token, expires_in=expires_in)
+
+    if service.mfa_enrollment_required(user):
+        # Policy: staff must enrol MFA first. No session exists until enrolment completes.
+        token, expires_in = create_enrollment_token(user.id)
+        audit.info("login_mfa_enrollment_required user_id=%s ip=%s", user.id, ip)
+        return MfaEnrollmentChallenge(enrollment_token=token, expires_in=expires_in)
 
     ratelimit.login_by_account.reset(account_key)
     access, expires_in, refresh = service.start_session(db, user)
@@ -185,3 +207,52 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)) 
     _clear_refresh_cookie(out)
     _no_store(out)
     return out
+
+
+def _enrollment_user(db: Session, request: Request, token: str) -> User:
+    """Resolve an enrolment token to an account that is still obliged to enrol."""
+    ip = _client_ip(request)
+    wait = ratelimit.login_by_ip.retry_after(ip)
+    if wait:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many attempts. Try again later.",
+            headers={"Retry-After": str(wait)},
+        )
+    try:
+        user = db.get(User, decode_enrollment_token(token))
+    except TokenError:
+        user = None
+    if user is None or not user.is_active or not service.mfa_enrollment_required(user):
+        ratelimit.login_by_ip.register_failure(ip)
+        raise _invalid_credentials()
+    return user
+
+
+@router.post("/mfa-enrollment/setup", response_model=MfaSetupResponse)
+def enrollment_setup(
+    body: EnrollmentSetupRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> dict:
+    _no_store(response)
+    user = _enrollment_user(db, request, body.enrollment_token)
+    secret, uri = mfa_service.begin_enrolment(db, user, None, password_verified=True)
+    return {"secret": secret, "otpauth_uri": uri}
+
+
+@router.post("/mfa-enrollment/enable", response_model=EnrollmentResult)
+def enrollment_enable(
+    body: EnrollmentEnableRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> EnrollmentResult:
+    _no_store(response)
+    user = _enrollment_user(db, request, body.enrollment_token)
+    codes = mfa_service.confirm_enrolment(db, user, body.code)
+    access, expires_in, refresh = service.start_session(db, user)
+    _set_refresh_cookie(response, refresh)
+    audit.info("login_success user_id=%s ip=%s mfa=enrolled", user.id, _client_ip(request))
+    return EnrollmentResult(access_token=access, expires_in=expires_in, recovery_codes=codes)

@@ -13,7 +13,7 @@ from app.core.tokens import (
     hash_refresh_token,
 )
 from app.models.refresh_token import RefreshToken
-from app.models.user import User
+from app.models.user import Role, User
 
 audit = logging.getLogger("supportflow.security")
 
@@ -22,6 +22,19 @@ _dummy_hash: str | None = None
 
 class AuthError(Exception):
     """Authentication failed. Deliberately carries no detail for the client."""
+
+
+_STAFF = (Role.TECHNICIAN, Role.ADMIN)
+
+
+def mfa_enrollment_required(user: User) -> bool:
+    """True when policy demands MFA for this account and it has not been enrolled yet."""
+    return get_settings().staff_mfa_enforced and user.role in _STAFF and not user.mfa_enabled
+
+
+def mfa_required_by_policy(user: User) -> bool:
+    """True when policy demands MFA for this account's role (enrolled or not)."""
+    return get_settings().staff_mfa_enforced and user.role in _STAFF
 
 
 def _now() -> datetime:
@@ -102,6 +115,12 @@ def rotate_session(db: Session, raw_refresh: str) -> tuple[str, int, str]:
 
     user = db.get(User, row.user_id)
     if user is None or not user.is_active:
+        _revoke_family(db, row.family_id)
+        db.commit()
+        raise AuthError
+
+    if mfa_enrollment_required(user):
+        # Policy changed (or role was promoted) after this session started: force a fresh login.
         _revoke_family(db, row.family_id)
         db.commit()
         raise AuthError

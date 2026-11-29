@@ -6,7 +6,7 @@
 - [ ] Manually test in a real browser the PATCH flows fixed in CORS: ticket priority change, user role change/deactivate. (Automated tests don't enforce CORS.)
 
 ## P1 — next development task
-- [ ] **Enforce MFA for staff**: setting `MFA_REQUIRED_FOR_STAFF` + forced enrolment at login (limited enrolment-only token) — enrolment is optional today.
+- [ ] Browser test of forced-enrolment + MFA screens (never run in a real browser).
 - [ ] MFA polish: render QR code (needs a CSP-safe, dependency-free generator), encryption-key rotation (MultiFernet), e2e browser test of the MFA screens.
 
 ## P2 — backlog
@@ -22,7 +22,7 @@
 - [ ] Add `bandit`/`pip-audit` to `requirements-dev.txt` (CI installs them ad hoc).
 
 ## Known limitations (documented in SECURITY.md)
-In-memory rate limit · MFA optional (not enforced) · no e-mail · SQLite dev mode has no row locks and cannot run migrations · two tabs refreshing simultaneously can log the user out.
+In-memory rate limit · first-login enrolment is password-only (see D19) · no e-mail · SQLite dev mode has no row locks and cannot run migrations · two tabs refreshing simultaneously can log the user out.
 
 ## Done (see CHANGELOG_AI.md)
-Docker/Alembic · roles · JWT auth w/ refresh rotation · tickets · user management · SLA · analytics · frontend (login, tickets, detail, users, account, analytics) · TOTP MFA (optional; session 2) · hardening (Host allow-list, body limit, no-store, CORS PATCH, CSP form-action) · CI + Dependabot · SECURITY.md.
+Docker/Alembic · roles · JWT auth w/ refresh rotation · tickets · user management · SLA · analytics · frontend (login, tickets, detail, users, account, analytics) · TOTP MFA (enforced for staff in production; session 2) · hardening (Host allow-list, body limit, no-store, CORS PATCH, CSP form-action) · CI + Dependabot · SECURITY.md.

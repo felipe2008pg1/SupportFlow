@@ -7,6 +7,7 @@ from app.api.deps import get_current_user, require_roles
 from app.db.session import get_db
 from app.models.user import Role, User
 from app.schemas import mfa as schemas
+from app.services import auth as auth_service
 from app.services import mfa as service
 
 router = APIRouter(prefix="/users", tags=["mfa"])
@@ -20,7 +21,8 @@ def mfa_status(
 ) -> dict:
     response.headers.update(_NO_STORE)
     left = service.recovery_codes_left(db, user) if user.mfa_enabled else 0
-    return {"enabled": user.mfa_enabled, "recovery_codes_left": left}
+    required = auth_service.mfa_required_by_policy(user)
+    return {"enabled": user.mfa_enabled, "required": required, "recovery_codes_left": left}
 
 
 @router.post("/me/mfa/setup", response_model=schemas.MfaSetupResponse)

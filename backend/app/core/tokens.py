@@ -11,7 +11,9 @@ ALGORITHM = "HS256"
 ISSUER = "supportflow"
 TOKEN_TYPE_ACCESS = "access"  # noqa: S105
 TOKEN_TYPE_MFA = "mfa"  # noqa: S105
+TOKEN_TYPE_MFA_ENROLL = "mfa_enroll"  # noqa: S105
 MFA_TOKEN_LIFETIME = timedelta(minutes=5)
+MFA_ENROLL_TOKEN_LIFETIME = timedelta(minutes=10)
 
 
 class TokenError(Exception):
@@ -40,6 +42,15 @@ def create_access_token(user_id: uuid.UUID) -> tuple[str, int]:
 def create_mfa_token(user_id: uuid.UUID) -> tuple[str, int]:
     """Short-lived proof that the password step passed; useless as an access token."""
     return _encode(user_id, TOKEN_TYPE_MFA, MFA_TOKEN_LIFETIME)
+
+
+def create_enrollment_token(user_id: uuid.UUID) -> tuple[str, int]:
+    """Proof that the password step passed for an account that must enrol MFA before a session exists."""
+    return _encode(user_id, TOKEN_TYPE_MFA_ENROLL, MFA_ENROLL_TOKEN_LIFETIME)
+
+
+def decode_enrollment_token(token: str) -> uuid.UUID:
+    return _decode(token, TOKEN_TYPE_MFA_ENROLL)
 
 
 def decode_access_token(token: str) -> uuid.UUID:

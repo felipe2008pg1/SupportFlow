@@ -131,12 +131,17 @@ def _issue_recovery_codes(db: Session, user: User) -> list[str]:
     return codes
 
 
-def begin_enrolment(db: Session, current: User, password: str) -> tuple[str, str]:
+def begin_enrolment(
+    db: Session, current: User, password: str | None, *, password_verified: bool = False
+) -> tuple[str, str]:
+    """Start enrolment. `password_verified` is set only by the forced-enrolment login path,
+    where the password was just checked by /auth/login and proven by the enrolment token."""
     user = _lock(db, current.id)
     if user.mfa_enabled:
         raise Conflict("MFA is already enabled")
     _ensure_not_limited(user.id)
-    _check_password(user, password)
+    if not password_verified:
+        _check_password(user, password or "")
     secret = totp.generate_secret()
     user.mfa_secret_enc = crypto.encrypt(secret)
     user.mfa_last_step = None
@@ -193,6 +198,8 @@ def clear_mfa(db: Session, user: User) -> None:
 
 
 def disable(db: Session, current: User, password: str, code: str) -> None:
+    if auth_service.mfa_required_by_policy(current):
+        raise Forbidden("MFA is required for your role")
     user = _require_enabled_and_proof(db, current, password, code)
     clear_mfa(db, user)
     db.commit()

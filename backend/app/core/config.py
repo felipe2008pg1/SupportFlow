@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     # Optional outside production: when empty, a key is derived from SECRET_KEY (HKDF).
     # Required in production so rotating SECRET_KEY cannot lock users out of MFA.
     mfa_encryption_key: str = Field(default="")
+    # Technicians/admins must have MFA. None (default) = enforced in production only,
+    # so local development keeps working without an authenticator app.
+    mfa_required_for_staff: bool | None = Field(default=None)
     # Label shown in authenticator apps.
     mfa_issuer: str = Field(default="SupportFlow", min_length=1, max_length=64, pattern=r"^[A-Za-z0-9 ._-]+$")
 
@@ -104,6 +107,12 @@ class Settings(BaseSettings):
         if self.environment == "production" and not self.mfa_encryption_key:
             raise ValueError("MFA_ENCRYPTION_KEY is required when ENVIRONMENT=production")
         return self
+
+    @property
+    def staff_mfa_enforced(self) -> bool:
+        if self.mfa_required_for_staff is None:
+            return self.environment == "production"
+        return self.mfa_required_for_staff
 
     @property
     def cookie_secure(self) -> bool:

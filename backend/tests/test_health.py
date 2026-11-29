@@ -39,5 +39,8 @@ def test_docs_disabled_when_environment_is_production(monkeypatch) -> None:
         assert main_module.app.redoc_url is None
         assert main_module.app.openapi_url is None
     finally:
+        # Restore the environment BEFORE rebuilding settings, otherwise the cached
+        # production Settings leak into every later test.
+        monkeypatch.undo()
         get_settings.cache_clear()
         reload(main_module)
