@@ -77,3 +77,16 @@ MFA is optional, not enforced for staff (see `TODO.md` P1). No QR code (manual k
 
 ### Changed
 - `api.login()` may also resolve `{enrollmentToken}`. `MfaStatus` response has `required`.
+
+## Session 2c — 2026-11-29 (delivery, repo sync, docs)
+
+### Done
+- Patches delivered via `git am`; user's old clone was stale (behind `origin/main`, untracked session-1 files) → fresh clone `SupportFlow-new` is now the working clone. Commits on the user's side: `88bcd88` (MFA), `3853ede` (docs: PG verification), `be2d036` (user's English translation of `SECURITY.md`), `2a027fb` (staff MFA enforcement, applied with `--exclude=SECURITY.md`), `d6ceddf` (SECURITY.md: two MFA lines updated). **Push of `be2d036`..`d6ceddf` + this docs commit pending at the time of writing** (user was asked for the log output first).
+- Docs refreshed: `CLAUDE.md` (language rule, patch workflow, environment, git pitfalls, current state), `TODO.md`, `DECISIONS.md` (D20), this file.
+
+### Problems encountered
+- `git am` failed three times for environmental reasons (wrong/stale clone; stray `.git/rebase-apply`; `SECURITY.md` locally modified = user's English translation). Lesson recorded in `CLAUDE.md`: check `git status`/`git log` of the user's clone before sending patches; exclude files the user edits.
+- Test pollution found and fixed in `tests/test_health.py` (cached production `Settings`).
+
+### Unfinished
+`TODO.md` P0 (CI result, browser tests) and P1 (UI language question, MFA browser test).

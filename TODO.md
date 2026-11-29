@@ -2,14 +2,17 @@
 
 ## P0 — verify state first (unconfirmed at end of session 1)
 - [x] README.md verified identical to the user's original (`9835b0d`) on `main` (session 2). The assistant's README text (install/config/API/SLA) is lost; offer to merge useful parts into the user's README (ask first).
-- [ ] Check first GitHub Actions run of `.github/workflows/ci.yml` (never seen; GitHub API was rate-limited in session 2). `cryptography` was added to requirements → confirm `pip-audit` stays green in CI. (Session 2: user reported the push/CI went fine; exact CI result not seen by the assistant.)
+- [ ] Check first GitHub Actions run of `.github/workflows/ci.yml` (never seen; GitHub API was rate-limited in session 2). `cryptography` was added to requirements → confirm `pip-audit` stays green in CI. (Session 2: the assistant never saw the CI result; user only replied "deu boa" — re-ask which run/status.)
 - [ ] Manually test in a real browser the PATCH flows fixed in CORS: ticket priority change, user role change/deactivate. (Automated tests don't enforce CORS.)
 
 ## P1 — next development task
+- [ ] Ask the user whether UI strings (pt-BR, `ui.js` + views + `index.html`) should also be translated to English, given the "everything in the repo in English" rule (D20). Do not translate without confirmation.
 - [ ] Browser test of forced-enrolment + MFA screens (never run in a real browser).
 - [ ] MFA polish: render QR code (needs a CSP-safe, dependency-free generator), encryption-key rotation (MultiFernet), e2e browser test of the MFA screens.
 
 ## P2 — backlog
+- [ ] Add `.gitattributes` (`* text=auto eol=lf`) to stop CRLF noise (user has `core.autocrlf=true`; `git am` already tripped over local modifications once).
+- [ ] README (user-owned) does not document MFA/enrolment/`MFA_*` env vars — offer a section (ask first).
 - [ ] Password-reset by e-mail + e-mail notifications (new comment, status change, SLA at risk). Needs mail provider config.
 - [ ] Ticket attachments (validate type/size, store outside web root, AV scan).
 - [ ] Add PostgreSQL service to CI and run the suite (or a PG smoke job) — currently PG-only code is untested in CI.
