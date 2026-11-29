@@ -57,3 +57,4 @@ class FailureLimiter:
 login_by_account = FailureLimiter(limit=5, window_seconds=900)
 login_by_ip = FailureLimiter(limit=30, window_seconds=900)
 password_change = FailureLimiter(limit=5, window_seconds=900)
+mfa_attempts = FailureLimiter(limit=5, window_seconds=900)

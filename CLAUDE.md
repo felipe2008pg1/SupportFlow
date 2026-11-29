@@ -7,18 +7,19 @@ SupportFlow: role-based IT help desk / ITSM (tickets, SLA, users, analytics). Pe
 (`felipe2008pg1/SupportFlow`), **security-first** (OWASP). Not production-audited. UI language: pt-BR. Code/comments: English.
 
 ## Stack
-- Backend: Python 3.12, FastAPI 0.162, SQLAlchemy 2.0 (sync), Alembic, Pydantic v2 + pydantic-settings, PyJWT (HS256), argon2-cffi, uvicorn.
+- Backend: Python 3.12, FastAPI 0.162, SQLAlchemy 2.0 (sync), Alembic, Pydantic v2 + pydantic-settings, PyJWT (HS256), argon2-cffi, cryptography (Fernet), uvicorn.
 - DB: PostgreSQL 16 (Docker/prod). SQLite is supported **for local dev/tests only** (see DECISIONS D12).
 - Frontend: vanilla HTML/CSS/ES modules, no build step, no dependencies. Served by nginx-unprivileged (Docker) or `python -m http.server 8080` (dev).
 - Tooling: pytest, ruff, bandit, pip-audit, GitHub Actions (`.github/workflows/ci.yml`), Dependabot.
 
 ## Commands (run from `backend/`)
 ```
-pytest -q                      # 104 tests, SQLite in-memory; env defaults set in tests/conftest.py
+pytest -q                      # 138 tests, SQLite in-memory; env defaults set in tests/conftest.py
 ruff check .                   # must pass (E501 ignored)
 bandit -q -r app -ll ; pip-audit -r requirements.txt
 alembic upgrade head           # PostgreSQL only (migrations use PG types/functions)
 python -m app.cli create-admin you@x.com   # password via prompt; there is NO public registration
+python -m app.cli reset-mfa you@x.com      # last-resort MFA removal
 uvicorn app.main:app --reload --port 8000
 ```
 Frontend syntax check: `node --check` each file in `frontend/js`. Docker: `docker compose up -d --build` (needs `backend/.env`; `setup.ps1` generates it).
@@ -43,4 +44,4 @@ Frontend syntax check: `node --check` each file in `frontend/js`. Docker: `docke
 - The assistant's sandbox is ephemeral and separate from the user's machine; the user's repo is the source of truth. Verify against the code, not memory.
 
 ## Current state
-Steps 1–9 done + hardening/CI/security report (see `CHANGELOG_AI.md`). Next: see top of `TODO.md`.
+Steps 1–9 done + hardening/CI/security report + optional TOTP MFA (session 2; see `CHANGELOG_AI.md`). Next: see top of `TODO.md`.

@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -19,6 +20,21 @@ class TokenResponse(BaseModel):
     expires_in: int
 
 
+class MfaChallenge(BaseModel):
+    """Returned by /auth/login instead of tokens when the account has MFA enabled."""
+
+    mfa_required: Literal[True] = True
+    mfa_token: str
+    expires_in: int
+
+
+class MfaLoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mfa_token: str = Field(min_length=1, max_length=2048)
+    code: str = Field(min_length=6, max_length=32)
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -26,4 +42,5 @@ class UserOut(BaseModel):
     email: str
     role: Role
     is_active: bool
+    mfa_enabled: bool = False
     created_at: datetime

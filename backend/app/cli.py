@@ -8,6 +8,7 @@ from sqlalchemy import select
 from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.models.user import Role, User
+from app.services import mfa as mfa_service
 
 MIN_PASSWORD = 12
 MAX_PASSWORD = 128
@@ -38,12 +39,30 @@ def create_admin(email: str) -> int:
     return 0
 
 
+def reset_mfa(email: str) -> int:
+    """Last-resort recovery when no administrator can sign in (lost device + codes)."""
+    email = email.strip().lower()
+    with SessionLocal() as db:
+        user = db.scalar(select(User).where(User.email == email).with_for_update())
+        if user is None:
+            print("User not found.", file=sys.stderr)
+            return 1
+        mfa_service.clear_mfa(db, user)
+        db.commit()
+    print(f"MFA reset and sessions revoked: {email}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("create-admin", help="Create an administrator (password via prompt)")
     p.add_argument("email")
+    r = sub.add_parser("reset-mfa", help="Disable MFA for a user and revoke their sessions")
+    r.add_argument("email")
     args = parser.parse_args()
+    if args.command == "reset-mfa":
+        return reset_mfa(args.email)
     return create_admin(args.email)
 
 

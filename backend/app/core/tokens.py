@@ -10,29 +10,47 @@ from app.core.config import get_settings
 ALGORITHM = "HS256"
 ISSUER = "supportflow"
 TOKEN_TYPE_ACCESS = "access"  # noqa: S105
+TOKEN_TYPE_MFA = "mfa"  # noqa: S105
+MFA_TOKEN_LIFETIME = timedelta(minutes=5)
 
 
 class TokenError(Exception):
     """Raised for any invalid, expired or malformed token. Never carries details."""
 
 
-def create_access_token(user_id: uuid.UUID) -> tuple[str, int]:
-    settings = get_settings()
+def _encode(user_id: uuid.UUID, typ: str, lifetime: timedelta) -> tuple[str, int]:
     now = datetime.now(timezone.utc)
-    lifetime = timedelta(minutes=settings.access_token_expire_minutes)
     payload = {
         "sub": str(user_id),
         "iss": ISSUER,
         "iat": now,
         "exp": now + lifetime,
         "jti": uuid.uuid4().hex,
-        "typ": TOKEN_TYPE_ACCESS,
+        "typ": typ,
     }
-    token = jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
+    token = jwt.encode(payload, get_settings().secret_key, algorithm=ALGORITHM)
     return token, int(lifetime.total_seconds())
 
 
+def create_access_token(user_id: uuid.UUID) -> tuple[str, int]:
+    lifetime = timedelta(minutes=get_settings().access_token_expire_minutes)
+    return _encode(user_id, TOKEN_TYPE_ACCESS, lifetime)
+
+
+def create_mfa_token(user_id: uuid.UUID) -> tuple[str, int]:
+    """Short-lived proof that the password step passed; useless as an access token."""
+    return _encode(user_id, TOKEN_TYPE_MFA, MFA_TOKEN_LIFETIME)
+
+
 def decode_access_token(token: str) -> uuid.UUID:
+    return _decode(token, TOKEN_TYPE_ACCESS)
+
+
+def decode_mfa_token(token: str) -> uuid.UUID:
+    return _decode(token, TOKEN_TYPE_MFA)
+
+
+def _decode(token: str, expected_type: str) -> uuid.UUID:
     try:
         claims = jwt.decode(
             token,
@@ -41,7 +59,7 @@ def decode_access_token(token: str) -> uuid.UUID:
             issuer=ISSUER,
             options={"require": ["exp", "iat", "sub", "iss", "typ"]},
         )
-        if claims.get("typ") != TOKEN_TYPE_ACCESS:
+        if claims.get("typ") != expected_type:
             raise TokenError
         return uuid.UUID(claims["sub"])
     except (jwt.PyJWTError, ValueError, KeyError) as exc:

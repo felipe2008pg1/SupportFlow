@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import analytics, auth, tickets, users
+from app.api import analytics, auth, mfa, tickets, users
 from app.core.config import get_settings
 from app.core.middleware import BodySizeLimitMiddleware, SecurityHeadersMiddleware
 from app.services.errors import ServiceError
@@ -45,6 +45,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.trusted_hosts)
 
 app.include_router(auth.router)
 app.include_router(users.router)
+app.include_router(mfa.router)
 app.include_router(tickets.router)
 app.include_router(analytics.router)
 

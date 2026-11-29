@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, Enum, String
+from sqlalchemy import BigInteger, Boolean, DateTime, Enum, String
 from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from app.db.base import Base
@@ -39,6 +39,14 @@ class User(Base):
         server_default=Role.REQUESTER.value,
     )
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # MFA (TOTP). The secret is Fernet-encrypted; while mfa_enabled is False a
+    # stored secret is a pending enrolment that has not been confirmed yet.
+    mfa_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    mfa_secret_enc: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Last accepted TOTP time step: a code can never be used twice (replay defense).
+    mfa_last_step: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )

@@ -64,3 +64,5 @@ summary { cursor: pointer; font-weight: 600; }
 .bar-row { display: grid; grid-template-columns: 11rem 1fr 2.5rem; gap: .6rem; align-items: center; margin: .35rem 0; } .bar-row strong { text-align: right; }
 .bar { background: var(--neutral-bg); border-radius: 999px; height: .7rem; overflow: hidden; } .bar-fill { background: var(--primary); height: 100%; border-radius: 999px; }
 .chart { display: flex; align-items: flex-end; gap: 2px; height: 140px; } .col { flex: 1; height: 100%; display: flex; align-items: flex-end; } .col-fill { width: 100%; background: var(--primary); min-height: 1px; border-radius: 2px 2px 0 0; }
+.recovery-codes { list-style: none; padding: 0; columns: 2; font-family: ui-monospace, monospace; }
+.secret { font-family: ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }

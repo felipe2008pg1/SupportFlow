@@ -39,7 +39,7 @@ export async function render(view, ctx) {
       h(
         "table",
         {},
-        h("thead", {}, h("tr", {}, ["E-mail", "Papel", "Status", "Criado em", ""].map((t) => h("th", { scope: "col" }, t)))),
+        h("thead", {}, h("tr", {}, ["E-mail", "Papel", "Status", "MFA", "Criado em", ""].map((t) => h("th", { scope: "col" }, t)))),
         h(
           "tbody",
           {},
@@ -50,6 +50,7 @@ export async function render(view, ctx) {
               h("td", {}, u.email),
               h("td", {}, ROLE[u.role]),
               h("td", {}, badge(u.is_active ? "Ativo" : "Inativo", u.is_active ? "ok" : "breached")),
+              h("td", {}, u.mfa_enabled ? "Ativo" : "—"),
               h("td", {}, fmtDate(u.created_at)),
               h("td", {}, h("button", { class: "btn btn-small", type: "button", onClick: () => manage(u) }, "Gerenciar")),
             ),
@@ -107,6 +108,26 @@ export async function render(view, ctx) {
             },
             u.is_active ? "Desativar usuário" : "Reativar usuário",
           ),
+          u.mfa_enabled &&
+            h(
+              "button",
+              {
+                class: "btn",
+                type: "button",
+                onClick: async () => {
+                  if (!window.confirm(`Remover o MFA de ${u.email}? As sessões dele serão encerradas.`)) return;
+                  try {
+                    await request(`/users/${uid(u)}/mfa/reset`, { method: "POST" });
+                    say("MFA removido e sessões encerradas.");
+                    await load();
+                    manage({ ...u, mfa_enabled: false });
+                  } catch (err) {
+                    fail(err);
+                  }
+                },
+              },
+              "Remover MFA (perda do dispositivo)",
+            ),
           h(
             "label",
             { class: "inline" },

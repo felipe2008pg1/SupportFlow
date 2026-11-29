@@ -42,3 +42,25 @@ All items in `TODO.md` P0–P2. No known failing tests (104 pass, ruff + bandit 
 
 ### Recommended next step
 P0 verification (README restored? CI green? browser test of PATCH flows), then **TOTP MFA** for technicians/admins (migration `0005`).
+
+## Session 2 — 2026-11-29 (TOTP MFA)
+
+### Implemented
+- **TOTP MFA (optional per user).** Migration `0005` (`users.mfa_enabled/mfa_secret_enc/mfa_last_step`, table `mfa_recovery_codes`).
+- `core/totp.py` (RFC 6238, stdlib only, ±1 step drift, constant-time compare, RFC vectors tested), `core/crypto.py` (Fernet; key = `MFA_ENCRYPTION_KEY` or HKDF-derived from `SECRET_KEY`), `core/tokens.py` (`typ=mfa` challenge JWT, 5 min).
+- `services/mfa.py`, `api/mfa.py`, `schemas/mfa.py`: `GET /users/me/mfa`, `POST /users/me/mfa/{setup,enable,disable,recovery-codes}`, admin `POST /users/{id}/mfa/reset`.
+- Login step-up: `POST /auth/login` returns `{mfa_required, mfa_token}` (no cookie/session) for MFA accounts; `POST /auth/login/mfa` finishes login. `UserOut.mfa_enabled`.
+- CLI `python -m app.cli reset-mfa <email>` (last-resort recovery).
+- Frontend: login second step, account MFA card (enrol/confirm/recovery codes/disable), admin "Remover MFA" + MFA column.
+- Tests: 34 new (`test_totp.py`, `test_mfa.py`) → 138 total. ruff, bandit, pip-audit clean.
+
+### Changed
+- `Settings`: `MFA_ENCRYPTION_KEY` (required in production, must be a valid Fernet key), `MFA_ISSUER`. `.env.example` updated. `requirements.txt`: `cryptography==50.0.2`.
+- `api.login()` in the frontend now resolves to `{user}` or `{mfaToken}`.
+- `test_health.py` production test now sets `MFA_ENCRYPTION_KEY`.
+
+### Verified (P0)
+- README.md on `main` is identical to `9835b0d` (user's original). CI status not checked (GitHub API rate-limited); PG migration `0005` **not run against PostgreSQL** (no PG in session) — verify with `alembic upgrade head`.
+
+### Unfinished / next
+MFA is optional, not enforced for staff (see `TODO.md` P1). No QR code (manual key entry). Browser test of MFA screens not done.

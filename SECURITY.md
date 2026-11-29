@@ -46,7 +46,7 @@ migrations e consultas em PostgreSQL real. Estado: **projeto pessoal/de estudo, 
 1. **HTTPS/HSTS não fazem parte do repositório.** Em produção é obrigatório um proxy com TLS (e HSTS) na frente; só então o cookie `Secure` passa a valer.
 2. **Rate limit em memória:** vale para um único processo, zera ao reiniciar. Com várias réplicas é preciso um armazenamento compartilhado (ex.: Redis).
 3. **IP do cliente atrás de proxy:** sem `--proxy-headers`/`--forwarded-allow-ips` configurados, o limite por IP enxergaria o IP do proxy.
-4. **Sem MFA** e sem fluxo de "esqueci a senha" (o reset é feito por um admin).
+4. **MFA (TOTP) é opcional** (não imposto para técnicos/admins) e sem fluxo de "esqueci a senha" (o reset é feito por um admin).
 5. **Troca de senha não invalida o access token atual** (vale no máximo 15 min); desativação e mudança de papel têm efeito imediato.
 6. **Duas abas renovando a sessão ao mesmo tempo** podem acionar a detecção de reuso e deslogar o usuário (efeito colateral da proteção).
 7. **Banco com um único usuário** dono do schema. Recomenda-se usuário separado para migrations e usuário de menor privilégio para a aplicação.
@@ -59,7 +59,7 @@ migrations e consultas em PostgreSQL real. Estado: **projeto pessoal/de estudo, 
 ## 4. Recomendações
 
 - Antes de publicar: TLS + HSTS, `ENVIRONMENT=production`, `ALLOWED_HOSTS`/`ALLOWED_ORIGINS` reais, `SECRET_KEY` única, rate limit em Redis.
-- Adicionar MFA (TOTP) para técnicos e admins e e-mail para recuperação de senha.
+- Tornar o MFA obrigatório para técnicos/admins, rotação da chave `MFA_ENCRYPTION_KEY` e e-mail para recuperação de senha.
 - Fixar imagens por digest e *actions* por SHA; habilitar *secret scanning* e *code scanning* (CodeQL) no GitHub.
 - Teste de invasão independente antes de uso real com dados de terceiros.
 - Anexos (se forem adicionados): validar tipo e tamanho, armazenar fora da raiz web e varrer com antivírus.

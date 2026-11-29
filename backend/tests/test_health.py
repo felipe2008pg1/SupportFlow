@@ -1,3 +1,4 @@
+from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -22,6 +23,7 @@ def test_health_check_does_not_leak_internal_details() -> None:
 def test_docs_disabled_when_environment_is_production(monkeypatch) -> None:
     monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.setenv("DEBUG", "false")
+    monkeypatch.setenv("MFA_ENCRYPTION_KEY", Fernet.generate_key().decode())
 
     from app.core.config import get_settings
 

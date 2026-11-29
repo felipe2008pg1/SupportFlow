@@ -15,6 +15,7 @@ from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 
 from app.db.base import Base  # noqa: E402
+from app.models.mfa import MfaRecoveryCode  # noqa: E402,F401
 from app.models.refresh_token import RefreshToken  # noqa: E402,F401
 from app.models.ticket import Ticket, TicketComment, TicketEvent  # noqa: E402,F401
 from app.models.user import User  # noqa: E402,F401
@@ -60,6 +61,7 @@ def client():
     ratelimit.login_by_account.clear()
     ratelimit.login_by_ip.clear()
     ratelimit.password_change.clear()
+    ratelimit.mfa_attempts.clear()
     app.dependency_overrides[get_db] = override_get_db
     with TestClient(app, base_url="http://localhost") as c:
         c.session_factory = Session

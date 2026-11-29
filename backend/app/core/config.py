@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import List
 
-from pydantic import Field, ValidationInfo, field_validator
+from pydantic import Field, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -53,6 +53,14 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = Field(default=15, ge=1, le=60)
     refresh_token_expire_days: int = Field(default=7, ge=1, le=30)
 
+    # Fernet key (urlsafe base64, 32 bytes) that encrypts TOTP secrets at rest.
+    # Generate with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    # Optional outside production: when empty, a key is derived from SECRET_KEY (HKDF).
+    # Required in production so rotating SECRET_KEY cannot lock users out of MFA.
+    mfa_encryption_key: str = Field(default="")
+    # Label shown in authenticator apps.
+    mfa_issuer: str = Field(default="SupportFlow", min_length=1, max_length=64, pattern=r"^[A-Za-z0-9 ._-]+$")
+
     # These three are never read by the application itself — they exist
     # solely so docker-compose's `db` service can pick them up via the same
     # .env file (the official postgres image requires them as env vars).
@@ -77,6 +85,25 @@ class Settings(BaseSettings):
         if v.upper().startswith("CHANGE_ME"):
             raise ValueError("SECRET_KEY must be replaced with a generated random value")
         return v
+
+    @field_validator("mfa_encryption_key")
+    @classmethod
+    def mfa_key_is_valid_fernet_key(cls, v: str) -> str:
+        if not v:
+            return v
+        from cryptography.fernet import Fernet
+
+        try:
+            Fernet(v.encode())
+        except (ValueError, TypeError) as exc:
+            raise ValueError("MFA_ENCRYPTION_KEY must be a valid Fernet key") from exc
+        return v
+
+    @model_validator(mode="after")
+    def mfa_key_required_in_production(self) -> "Settings":
+        if self.environment == "production" and not self.mfa_encryption_key:
+            raise ValueError("MFA_ENCRYPTION_KEY is required when ENVIRONMENT=production")
+        return self
 
     @property
     def cookie_secure(self) -> bool:

@@ -6,9 +6,12 @@ from sqlalchemy.orm import Session
 
 from app.core import ratelimit
 from app.core.config import get_settings
+from app.core.tokens import TokenError, create_mfa_token, decode_mfa_token
 from app.db.session import get_db
-from app.schemas.auth import LoginRequest, TokenResponse
+from app.models.user import User
+from app.schemas.auth import LoginRequest, MfaChallenge, MfaLoginRequest, TokenResponse
 from app.services import auth as service
+from app.services import mfa as mfa_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 audit = logging.getLogger("supportflow.security")
@@ -69,13 +72,13 @@ def _email_tag(email: str) -> str:
     return hashlib.sha256(email.strip().lower().encode()).hexdigest()[:12]
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse | MfaChallenge)
 def login(
     body: LoginRequest,
     request: Request,
     response: Response,
     db: Session = Depends(get_db),
-) -> TokenResponse:
+) -> TokenResponse | MfaChallenge:
     _no_store(response)
     ip = _client_ip(request)
     tag = _email_tag(body.email)
@@ -101,10 +104,56 @@ def login(
         audit.warning("login_failed ip=%s email=%s", ip, tag)
         raise _invalid_credentials() from None
 
+    if user.mfa_enabled:
+        # Password is correct but no session is issued until the second factor passes.
+        token, expires_in = create_mfa_token(user.id)
+        audit.info("login_mfa_challenge user_id=%s ip=%s", user.id, ip)
+        return MfaChallenge(mfa_token=token, expires_in=expires_in)
+
     ratelimit.login_by_account.reset(account_key)
     access, expires_in, refresh = service.start_session(db, user)
     _set_refresh_cookie(response, refresh)
     audit.info("login_success user_id=%s ip=%s", user.id, ip)
+    return TokenResponse(access_token=access, expires_in=expires_in)
+
+
+@router.post("/login/mfa", response_model=TokenResponse)
+def login_mfa(
+    body: MfaLoginRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
+    _no_store(response)
+    ip = _client_ip(request)
+    wait = ratelimit.login_by_ip.retry_after(ip)
+    if wait:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many attempts. Try again later.",
+            headers={"Retry-After": str(wait)},
+        )
+
+    try:
+        user_id = decode_mfa_token(body.mfa_token)
+    except TokenError:
+        ratelimit.login_by_ip.register_failure(ip)
+        raise _invalid_credentials() from None
+
+    user = db.get(User, user_id)
+    if user is None or not user.is_active or not user.mfa_enabled:
+        ratelimit.login_by_ip.register_failure(ip)
+        raise _invalid_credentials()
+
+    # Per-user attempt budget lives in the service (raises 429 when spent).
+    if not mfa_service.verify_second_factor(db, user, body.code):
+        ratelimit.login_by_ip.register_failure(ip)
+        audit.warning("login_mfa_failed user_id=%s ip=%s", user.id, ip)
+        raise _invalid_credentials()
+
+    access, expires_in, refresh = service.start_session(db, user)
+    _set_refresh_cookie(response, refresh)
+    audit.info("login_success user_id=%s ip=%s mfa=true", user.id, ip)
     return TokenResponse(access_token=access, expires_in=expires_in)
 
 

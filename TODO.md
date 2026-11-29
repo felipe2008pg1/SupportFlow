@@ -1,12 +1,13 @@
 # TODO.md (priority order)
 
 ## P0 — verify state first (unconfirmed at end of session 1)
-- [ ] `git status` / `git log` in the user's repo: commit `d36bd70` pushed; **README.md must be the user's original (`9835b0d`)** — the assistant overwrote it once; user was given `git checkout 9835b0d -- README.md` + commit + push, result not confirmed. The assistant's README text (install/config/API/SLA) is lost if not saved; offer to merge useful parts into the user's README (ask first).
-- [ ] Check first GitHub Actions run of `.github/workflows/ci.yml` (never seen). Fix if red.
+- [x] README.md verified identical to the user's original (`9835b0d`) on `main` (session 2). The assistant's README text (install/config/API/SLA) is lost; offer to merge useful parts into the user's README (ask first).
+- [ ] Check first GitHub Actions run of `.github/workflows/ci.yml` (never seen; GitHub API was rate-limited in session 2). `cryptography` was added to requirements → confirm `pip-audit` stays green in CI.
 - [ ] Manually test in a real browser the PATCH flows fixed in CORS: ticket priority change, user role change/deactivate. (Automated tests don't enforce CORS.)
 
 ## P1 — next development task
-- [ ] **MFA (TOTP)** for technicians/admins (largest remaining security risk). Needs: secret storage (encrypted), enrol/verify endpoints, recovery codes, login step-up, migration `0005`, frontend screens, tests.
+- [ ] **Enforce MFA for staff**: setting `MFA_REQUIRED_FOR_STAFF` + forced enrolment at login (limited enrolment-only token) — enrolment is optional today.
+- [ ] MFA polish: render QR code (needs a CSP-safe, dependency-free generator), encryption-key rotation (MultiFernet), e2e browser test of the MFA screens.
 
 ## P2 — backlog
 - [ ] Password-reset by e-mail + e-mail notifications (new comment, status change, SLA at risk). Needs mail provider config.
@@ -21,7 +22,7 @@
 - [ ] Add `bandit`/`pip-audit` to `requirements-dev.txt` (CI installs them ad hoc).
 
 ## Known limitations (documented in SECURITY.md)
-In-memory rate limit · no MFA · no e-mail · SQLite dev mode has no row locks and cannot run migrations · two tabs refreshing simultaneously can log the user out.
+In-memory rate limit · MFA optional (not enforced) · no e-mail · SQLite dev mode has no row locks and cannot run migrations · two tabs refreshing simultaneously can log the user out.
 
 ## Done (see CHANGELOG_AI.md)
-Docker/Alembic · roles · JWT auth w/ refresh rotation · tickets · user management · SLA · analytics · frontend (login, tickets, detail, users, account, analytics) · hardening (Host allow-list, body limit, no-store, CORS PATCH, CSP form-action) · CI + Dependabot · SECURITY.md.
+Docker/Alembic · roles · JWT auth w/ refresh rotation · tickets · user management · SLA · analytics · frontend (login, tickets, detail, users, account, analytics) · TOTP MFA (optional; session 2) · hardening (Host allow-list, body limit, no-store, CORS PATCH, CSP form-action) · CI + Dependabot · SECURITY.md.
