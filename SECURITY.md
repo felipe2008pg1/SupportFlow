@@ -1,69 +1,57 @@
-# Relatório de segurança — SupportFlow
+# Security Report — SupportFlow
 
-Escopo: API (FastAPI), banco (PostgreSQL/SQLite), frontend (HTML/JS puro), Docker e CI.
-Método: revisão manual do código, análise estática (`bandit`), auditoria de dependências (`pip-audit`),
-104 testes automatizados (incluindo acesso indevido, sessões, XSS, CORS e limites) e testes das
-migrations e consultas em PostgreSQL real. Estado: **projeto pessoal/de estudo, ainda não auditado por terceiros**.
+Scope: API (FastAPI), database (PostgreSQL/SQLite), frontend (plain HTML/JS), Docker, and CI.  
+Method: manual code review, static analysis (`bandit`), dependency auditing (`pip-audit`), 104 automated tests (including unauthorized access, sessions, XSS, CORS, and rate limits), and migration and query tests against a real PostgreSQL database. Status: **personal/study project, not yet independently audited**.
 
-## 1. Vulnerabilidades encontradas e corrigidas
+## 1. Vulnerabilities Found and Fixed
 
-| # | Problema | Risco | Correção |
+| # | Issue | Risk | Fix |
 |---|----------|-------|----------|
-| 1 | CORS permitia só `GET`/`POST`, mas o frontend usa `PATCH` | Falha funcional no navegador (prioridade, papel e status de usuário); teste sem CORS não detectou | `PATCH` adicionado; testes de preflight (`PUT`/`DELETE` e origens estranhas continuam bloqueados) |
-| 2 | Sem validação do header `Host` | Host header injection, DNS rebinding (CWE-20) | `TrustedHostMiddleware` com lista `ALLOWED_HOSTS` |
-| 3 | Sem limite de tamanho do corpo | Esgotamento de recursos (CWE-770) | Limite de 1 MiB (413); upload em chunks sem tamanho recusado (411) |
-| 4 | Respostas da API sem `Cache-Control` | Dados privados em cache do navegador/proxy | `Cache-Control: no-store` em todas as respostas |
-| 5 | CSP do frontend sem `form-action` | Formulários poderiam ser redirecionados por conteúdo injetado | `form-action 'self'` |
-| 6 | Container web rodava como root; API exposta em `0.0.0.0` | Superfície ampliada | `nginx-unprivileged` e portas ligadas só a `127.0.0.1` |
-| 7 | Dependências da API incompletas/sem fixar (`fastapi`, `uvicorn`) | Build quebrado e versões não controladas | Versões fixadas; `pip-audit` no CI; Dependabot |
+| 1 | CORS only allowed `GET`/`POST`, but the frontend uses `PATCH` | Browser functionality failure (user priority, role, and status); tests without CORS did not detect it | Added `PATCH`; preflight tests (unexpected origins and `PUT`/`DELETE` remain blocked) |
+| 2 | No `Host` header validation | Host header injection, DNS rebinding (CWE-20) | `TrustedHostMiddleware` with an `ALLOWED_HOSTS` allowlist |
+| 3 | No request body size limit | Resource exhaustion (CWE-770) | 1 MiB limit (413); chunked uploads without a specified size are rejected (411) |
+| 4 | API responses had no `Cache-Control` header | Private data could be cached by browsers/proxies | `Cache-Control: no-store` on all responses |
+| 5 | Frontend CSP did not include `form-action` | Forms could be redirected through injected content | `form-action 'self'` |
+| 6 | Web container ran as root; API exposed on `0.0.0.0` | Expanded attack surface | `nginx-unprivileged` and ports bound only to `127.0.0.1` |
+| 7 | API dependencies were incomplete/unpinned (`fastapi`, `uvicorn`) | Broken builds and uncontrolled versions | Pinned versions; `pip-audit` in CI; Dependabot |
 
-## 2. Controles implementados (OWASP Top 10)
+## 2. Implemented Security Controls (OWASP Top 10)
 
-- **A01 Controle de acesso:** papéis (solicitante/técnico/admin) aplicados no servidor; a regra de visibilidade
-  está dentro de *toda* consulta (anti-IDOR); ticket alheio e inexistente retornam o mesmo 404;
-  administrador não altera a si mesmo nem remove o último admin ativo.
-- **A02 Criptografia:** senhas com Argon2id (rehash automático); refresh tokens guardados só como SHA-256;
-  JWT HS256 com chave obrigatória de 32+ caracteres e valores de exemplo recusados.
-- **A03 Injeção/XSS:** SQLAlchemy parametrizado (sem SQL montado por texto); entradas validadas com Pydantic
-  (`extra=forbid`, limites de tamanho); frontend usa `textContent` (sem `innerHTML`), com CSP restritivo e verificação no CI.
-- **A04 Design:** máquina de estados validada no servidor; `SELECT … FOR UPDATE` contra race conditions;
-  SLA e auditoria (`ticket_events`) imutáveis por design.
-- **A05 Configuração:** `/docs` desligado em produção; `DEBUG` proibido em produção; cabeçalhos de segurança
-  (nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy, CSP); containers sem root.
-- **A06 Componentes vulneráveis:** versões fixadas, `pip-audit` e `bandit` no CI, Dependabot semanal.
-- **A07 Autenticação:** mensagens de erro idênticas e tempo equalizado (sem enumeração de usuários); limite de
-  tentativas por conta/IP; access token de 15 min em memória; refresh em cookie `HttpOnly` + `SameSite=Strict`
-  com rotação e detecção de reuso (revoga a cadeia); troca/reset de senha revoga todas as sessões.
-- **A08 Integridade:** sem desserialização insegura; respostas tipadas; migrations versionadas.
-- **A09 Logs:** logger `supportflow.security` (login, falhas, bloqueios, reuso de token, mudanças de papel e senha),
-  com e-mail apenas em hash curto e nunca senhas ou tokens.
-- **A10 SSRF:** a aplicação não faz requisições de saída a URLs fornecidas por usuários.
-- **CSRF:** endpoints por cookie (`/auth/refresh`, `/auth/logout`) protegidos por `SameSite=Strict` e checagem de `Origin`;
-  demais endpoints usam `Authorization: Bearer` (não enviado automaticamente pelo navegador).
+- **A01 Broken Access Control:** roles (requester/technician/admin) enforced server-side; visibility rules are included in *every* query (anti-IDOR); unauthorized and nonexistent tickets return the same 404 response; administrators cannot modify their own accounts or remove the last active admin.
+- **A02 Cryptographic Failures:** passwords hashed with Argon2id (automatic rehashing); refresh tokens stored only as SHA-256 hashes; JWT HS256 with a mandatory 32+ character secret key, rejecting example values.
+- **A03 Injection/XSS:** parameterized SQLAlchemy queries (no string-built SQL); inputs validated with Pydantic (`extra=forbid`, size limits); frontend uses `textContent` (no `innerHTML`), with a restrictive CSP and CI verification.
+- **A04 Insecure Design:** state machine validated server-side; `SELECT … FOR UPDATE` to prevent race conditions; SLA and audit records (`ticket_events`) are immutable by design.
+- **A05 Security Misconfiguration:** `/docs` disabled in production; `DEBUG` prohibited in production; security headers (nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy, CSP); containers run as non-root.
+- **A06 Vulnerable and Outdated Components:** pinned versions, `pip-audit` and `bandit` in CI, weekly Dependabot scans.
+- **A07 Identification and Authentication Failures:** identical error messages and equalized response timing (preventing user enumeration); login attempt limits per account/IP; 15-minute access tokens stored in memory; refresh tokens in `HttpOnly` + `SameSite=Strict` cookies with rotation and reuse detection (revokes the entire token family); password changes/resets revoke all sessions.
+- **A08 Software and Data Integrity Failures:** no unsafe deserialization; typed responses; versioned migrations.
+- **A09 Security Logging and Monitoring Failures:** `supportflow.security` logger (login attempts, failures, blocks, token reuse, role changes, and password changes), with email addresses represented only by short hashes and passwords or tokens never logged.
+- **A10 Server-Side Request Forgery (SSRF):** the application does not make outbound requests to URLs supplied by users.
+- **CSRF:** cookie-based endpoints (`/auth/refresh`, `/auth/logout`) protected by `SameSite=Strict` and `Origin` validation; all other endpoints use `Authorization: Bearer` (not automatically sent by the browser).
 
-## 3. Riscos remanescentes (conhecidos e não tratados)
+## 3. Remaining Risks (Known and Unaddressed)
 
-1. **HTTPS/HSTS não fazem parte do repositório.** Em produção é obrigatório um proxy com TLS (e HSTS) na frente; só então o cookie `Secure` passa a valer.
-2. **Rate limit em memória:** vale para um único processo, zera ao reiniciar. Com várias réplicas é preciso um armazenamento compartilhado (ex.: Redis).
-3. **IP do cliente atrás de proxy:** sem `--proxy-headers`/`--forwarded-allow-ips` configurados, o limite por IP enxergaria o IP do proxy.
-4. **MFA (TOTP) é opcional** (não imposto para técnicos/admins) e sem fluxo de "esqueci a senha" (o reset é feito por um admin).
-5. **Troca de senha não invalida o access token atual** (vale no máximo 15 min); desativação e mudança de papel têm efeito imediato.
-6. **Duas abas renovando a sessão ao mesmo tempo** podem acionar a detecção de reuso e deslogar o usuário (efeito colateral da proteção).
-7. **Banco com um único usuário** dono do schema. Recomenda-se usuário separado para migrations e usuário de menor privilégio para a aplicação.
-8. **Segredos em arquivo `.env`:** em produção use um gerenciador de segredos.
-9. **Imagens Docker e GitHub Actions fixadas por tag, não por digest/SHA.**
-10. **Sem proteção de camada de rede contra DDoS** (WAF/CDN) nem backups automatizados.
-11. **SQLite (desenvolvimento) não aplica bloqueio de linha;** as garantias contra race conditions valem no PostgreSQL.
-12. **`connect-src` do CSP está fixo em `http://localhost:8000`;** ajuste ao publicar.
+1. **HTTPS/HSTS are not configured in the repository.** A TLS-enabled proxy (with HSTS) is mandatory in production; only then does the `Secure` cookie attribute take effect.
+2. **In-memory rate limiting:** applies to a single process and resets on restart. Multiple replicas require shared storage (e.g., Redis).
+3. **Client IP behind a proxy:** without `--proxy-headers`/`--forwarded-allow-ips` configured, IP-based rate limiting would see the proxy's IP address.
+4. **MFA (TOTP) is optional** (not enforced for technicians/admins), and there is no "forgot password" flow (password resets are performed by an admin).
+5. **Password changes do not invalidate the current access token** (valid for up to 15 minutes); account deactivation and role changes take effect immediately.
+6. **Two browser tabs refreshing the session simultaneously** may trigger reuse detection and log the user out (a side effect of the security mechanism).
+7. **Database uses a single user** that owns the schema. A separate user for migrations and a lower-privilege user for the application are recommended.
+8. **Secrets stored in a `.env` file:** use a secrets manager in production.
+9. **Docker images and GitHub Actions are pinned by tag, not by digest/SHA.**
+10. **No network-layer DDoS protection** (WAF/CDN) or automated backups.
+11. **SQLite (development) does not support row-level locking;** race condition protections apply to PostgreSQL.
+12. **CSP `connect-src` is hardcoded to `http://localhost:8000`;** update it before deployment.
 
-## 4. Recomendações
+## 4. Recommendations
 
-- Antes de publicar: TLS + HSTS, `ENVIRONMENT=production`, `ALLOWED_HOSTS`/`ALLOWED_ORIGINS` reais, `SECRET_KEY` única, rate limit em Redis.
-- Tornar o MFA obrigatório para técnicos/admins, rotação da chave `MFA_ENCRYPTION_KEY` e e-mail para recuperação de senha.
-- Fixar imagens por digest e *actions* por SHA; habilitar *secret scanning* e *code scanning* (CodeQL) no GitHub.
-- Teste de invasão independente antes de uso real com dados de terceiros.
-- Anexos (se forem adicionados): validar tipo e tamanho, armazenar fora da raiz web e varrer com antivírus.
+- Before deployment: TLS + HSTS, `ENVIRONMENT=production`, actual `ALLOWED_HOSTS`/`ALLOWED_ORIGINS` values, a unique `SECRET_KEY`, and Redis-based rate limiting.
+- Make MFA mandatory for technicians/admins, rotate `MFA_ENCRYPTION_KEY`, and implement email-based password recovery.
+- Pin images by digest and *GitHub Actions* by SHA; enable *secret scanning* and *code scanning* (CodeQL) on GitHub.
+- Conduct an independent penetration test before handling real third-party data.
+- Attachments (if added): validate file types and sizes, store files outside the web root, and scan them with antivirus software.
 
-## 5. Como reportar uma falha
+## 5. How to Report a Vulnerability
 
-Abra uma *security advisory* privada no GitHub (aba **Security → Report a vulnerability**).
+Open a private *security advisory* on GitHub (**Security → Report a vulnerability**).
