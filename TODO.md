@@ -2,7 +2,7 @@
 
 ## P0 — verify state first (unconfirmed at end of session 1)
 - [x] README.md verified identical to the user's original (`9835b0d`) on `main` (session 2). The assistant's README text (install/config/API/SLA) is lost; offer to merge useful parts into the user's README (ask first).
-- [ ] Check first GitHub Actions run of `.github/workflows/ci.yml` (never seen; GitHub API was rate-limited in session 2). `cryptography` was added to requirements → confirm `pip-audit` stays green in CI.
+- [ ] Check first GitHub Actions run of `.github/workflows/ci.yml` (never seen; GitHub API was rate-limited in session 2). `cryptography` was added to requirements → confirm `pip-audit` stays green in CI. (Session 2: user reported the push/CI went fine; exact CI result not seen by the assistant.)
 - [ ] Manually test in a real browser the PATCH flows fixed in CORS: ticket priority change, user role change/deactivate. (Automated tests don't enforce CORS.)
 
 ## P1 — next development task

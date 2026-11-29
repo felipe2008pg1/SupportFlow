@@ -60,7 +60,7 @@ P0 verification (README restored? CI green? browser test of PATCH flows), then *
 - `test_health.py` production test now sets `MFA_ENCRYPTION_KEY`.
 
 ### Verified (P0)
-- README.md on `main` is identical to `9835b0d` (user's original). CI status not checked (GitHub API rate-limited); PG migration `0005` **not run against PostgreSQL** (no PG in session) — verify with `alembic upgrade head`.
+- README.md on `main` is identical to `9835b0d` (user's original). CI status not checked (GitHub API rate-limited); Migration `0005` verified on PostgreSQL 16 (sandbox, no Docker): upgrade/downgrade/upgrade OK, `alembic check` shows no model drift; full MFA flow (enable, login, TOTP replay, recovery code reuse, disable) smoke-tested against real PG. User confirmed the patch was pushed.
 
 ### Unfinished / next
 MFA is optional, not enforced for staff (see `TODO.md` P1). No QR code (manual key entry). Browser test of MFA screens not done.
