@@ -11,7 +11,7 @@
 - [ ] MFA polish: render QR code (needs a CSP-safe, dependency-free generator), encryption-key rotation (MultiFernet), e2e browser test of the MFA screens.
 
 ## P2 — backlog
-- [ ] Add `.gitattributes` (`* text=auto eol=lf`) to stop CRLF noise (user has `core.autocrlf=true`; `git am` already tripped over local modifications once).
+- [x] `.gitattributes` (`* text=auto eol=lf`) and `*.db` in `.gitignore` (session 3).
 - [ ] README (user-owned) does not document MFA/enrolment/`MFA_*` env vars — offer a section (ask first).
 - [ ] Password-reset by e-mail + e-mail notifications (new comment, status change, SLA at risk). Needs mail provider config.
 - [ ] Ticket attachments (validate type/size, store outside web root, AV scan).
@@ -22,7 +22,7 @@
 - [ ] Revoke/denylist current access token on password change (today valid ≤15 min); serialize refresh across browser tabs.
 - [ ] DB least privilege (separate migration user vs app user); Docker `HEALTHCHECK` for api; pin images by digest and Actions by SHA; CodeQL.
 - [ ] SLA: business hours/holidays, configurable policies; ticket edit/delete UX; user list > 100 staff in assignee dropdown (limit=100 hard-coded in `views/ticket.js`).
-- [ ] Add `bandit`/`pip-audit` to `requirements-dev.txt` (CI installs them ad hoc).
+- [x] `bandit`/`pip-audit` pinned in `requirements-dev.txt` (session 3).
 
 ## Known limitations (documented in SECURITY.md)
 In-memory rate limit · first-login enrolment is password-only (see D19) · no e-mail · SQLite dev mode has no row locks and cannot run migrations · two tabs refreshing simultaneously can log the user out.

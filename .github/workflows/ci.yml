@@ -30,7 +30,6 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r requirements-dev.txt
-          pip install bandit pip-audit
       - name: Lint (ruff)
         run: ruff check .
       - name: Static security analysis (bandit)

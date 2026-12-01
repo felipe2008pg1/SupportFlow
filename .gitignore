@@ -23,3 +23,5 @@ htmlcov/
 backend/supportflow.db
 
 backend/supportflow.db
+*.db
+*.db-journal
