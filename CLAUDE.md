@@ -21,6 +21,10 @@ alembic upgrade head           # PostgreSQL only (migrations use PG types/functi
 python -m app.cli create-admin you@x.com   # password via prompt; there is NO public registration
 python -m app.cli reset-mfa you@x.com      # last-resort MFA removal
 uvicorn app.main:app --reload --port 8000
+# SQLite dev without Docker: run `python dev_init.py` (creates tables) with env vars
+# DATABASE_URL=sqlite:///./dev.db, SECRET_KEY (32+ chars), ALLOWED_ORIGINS=http://localhost:8080
+# (empty by default => browser CORS errors), MFA_REQUIRED_FOR_STAFF=true (forces enrolment).
+# Frontend: cd frontend; python -m http.server 8080
 ```
 Frontend syntax check: `node --check` each file in `frontend/js`. Docker: `docker compose up -d --build` (needs `backend/.env`; `setup.ps1` generates it).
 
