@@ -15,7 +15,7 @@
 - [ ] README (user-owned) does not document MFA/enrolment/`MFA_*` env vars — offer a section (ask first).
 - [ ] Password-reset by e-mail + e-mail notifications (new comment, status change, SLA at risk). Needs mail provider config.
 - [ ] Ticket attachments (validate type/size, store outside web root, AV scan).
-- [ ] Add PostgreSQL service to CI and run the suite (or a PG smoke job) — currently PG-only code is untested in CI.
+- [x] CI `postgres` job: migrations up, last migration reversible, no model drift (session 3). Still open: run the pytest suite itself against PostgreSQL (needs a conftest switch; row locks / `FOR UPDATE` paths are only covered by manual PG smoke tests).
 - [ ] Commit the frontend e2e test (jsdom, runs against real API on SQLite) into the repo + CI; it currently exists only in the assistant sandbox.
 - [ ] Redis-backed rate limiter (current one is in-memory, single process); configure `--proxy-headers`/`--forwarded-allow-ips` behind a proxy.
 - [ ] TLS + HSTS reverse proxy config for production; make `API_BASE_URL` and nginx CSP `connect-src` configurable per environment.

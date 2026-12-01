@@ -40,6 +40,47 @@ jobs:
       - name: Tests
         run: pytest -q
 
+  postgres:
+    # Migrations and PG-only code paths are not covered by the SQLite test suite.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      db:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-password
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://ci:ci-password@localhost:5432/ci
+      SECRET_KEY: ci-only-secret-key-0123456789-abcdefghijkl
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Migrate up
+        run: alembic upgrade head
+      - name: Last migration is reversible
+        run: |
+          alembic downgrade -1
+          alembic upgrade head
+      - name: Models match migrations (no drift)
+        run: alembic check
+
   frontend:
     runs-on: ubuntu-latest
     steps:
