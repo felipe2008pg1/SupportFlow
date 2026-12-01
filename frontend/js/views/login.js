@@ -13,7 +13,7 @@ export async function render(view, ctx) {
     maxlength: 128,
   });
   const message = h("div", { "aria-live": "polite" });
-  const button = h("button", { type: "submit", class: "btn btn-primary" }, "Entrar");
+  const button = h("button", { type: "submit", class: "btn btn-primary" }, "Sign in");
 
   const form = h(
     "form",
@@ -36,10 +36,10 @@ export async function render(view, ctx) {
         }
       },
     },
-    h("h1", {}, "Entrar"),
+    h("h1", {}, "Sign in"),
     flash && h("p", { class: "success", role: "status" }, flash),
     h("label", { class: "field" }, h("span", {}, "E-mail"), email),
-    h("label", { class: "field" }, h("span", {}, "Senha"), password),
+    h("label", { class: "field" }, h("span", {}, "Password"), password),
     message,
     button,
   );
@@ -48,17 +48,17 @@ export async function render(view, ctx) {
   // Policy: staff must enrol an authenticator before any session exists.
   async function showEnrollmentStep(enrollmentToken) {
     const note = h("div", { "aria-live": "polite" });
-    const box = h("section", { class: "card form-narrow" }, h("h1", {}, "Configurar verificação em duas etapas"), note, h("p", { class: "muted" }, "Carregando…"));
+    const box = h("section", { class: "card form-narrow" }, h("h1", {}, "Set up two-step verification"), note, h("p", { class: "muted" }, "Loading…"));
     form.replaceWith(box);
     let setup;
     try {
       setup = await startEnrollment(enrollmentToken);
     } catch (err) {
-      box.replaceChildren(h("h1", {}, "Configurar verificação em duas etapas"), errorBox(err), h("button", { type: "button", class: "btn btn-small", onClick: () => ctx.navigate("#/login") }, "Voltar"));
+      box.replaceChildren(h("h1", {}, "Set up two-step verification"), errorBox(err), h("button", { type: "button", class: "btn btn-small", onClick: () => ctx.navigate("#/login") }, "Back"));
       return;
     }
     const code = h("input", { type: "text", required: true, autocomplete: "one-time-code", inputmode: "numeric", minlength: 6, maxlength: 32, spellcheck: "false" });
-    const submit = h("button", { type: "submit", class: "btn btn-primary" }, "Confirmar e ativar");
+    const submit = h("button", { type: "submit", class: "btn btn-primary" }, "Confirm and enable");
     const enrol = h(
       "form",
       {
@@ -75,9 +75,9 @@ export async function render(view, ctx) {
           }
         },
       },
-      h("p", {}, "Sua função exige MFA. No aplicativo autenticador, adicione uma conta digitando esta chave manualmente (tipo: baseado em tempo):"),
+      h("p", {}, "Your role requires MFA. In your authenticator app, add an account by entering this key manually (type: time-based):"),
       h("p", { class: "secret" }, setup.secret),
-      h("label", { class: "field" }, h("span", {}, "Código de 6 dígitos"), code),
+      h("label", { class: "field" }, h("span", {}, "6-digit code"), code),
       submit,
     );
     box.append(enrol);
@@ -86,10 +86,10 @@ export async function render(view, ctx) {
 
     function showRecoveryCodes(user, codes) {
       box.replaceChildren(
-        h("h1", {}, "MFA ativado"),
-        h("p", { class: "alert", role: "alert" }, "Guarde estes códigos de recuperação agora. Eles não serão exibidos novamente e cada um funciona uma única vez."),
+        h("h1", {}, "MFA enabled"),
+        h("p", { class: "alert", role: "alert" }, "Save these recovery codes now. They will not be shown again and each one works only once."),
         h("ul", { class: "recovery-codes" }, codes.map((c) => h("li", {}, c))),
-        h("button", { type: "button", class: "btn btn-primary", onClick: () => { ctx.setUser(user); ctx.navigate("#/tickets"); } }, "Guardei os códigos, continuar"),
+        h("button", { type: "button", class: "btn btn-primary", onClick: () => { ctx.setUser(user); ctx.navigate("#/tickets"); } }, "I saved the codes, continue"),
       );
     }
   }
@@ -106,7 +106,7 @@ export async function render(view, ctx) {
       maxlength: 32,
     });
     const note = h("div", { "aria-live": "polite" });
-    const submit = h("button", { type: "submit", class: "btn btn-primary" }, "Verificar");
+    const submit = h("button", { type: "submit", class: "btn btn-primary" }, "Verify");
     const step = h(
       "form",
       {
@@ -125,12 +125,12 @@ export async function render(view, ctx) {
           }
         },
       },
-      h("h1", {}, "Verificação em duas etapas"),
-      h("p", { class: "muted" }, "Digite o código de 6 dígitos do aplicativo autenticador ou um código de recuperação."),
-      h("label", { class: "field" }, h("span", {}, "Código"), code),
+      h("h1", {}, "Two-step verification"),
+      h("p", { class: "muted" }, "Enter the 6-digit code from your authenticator app or a recovery code."),
+      h("label", { class: "field" }, h("span", {}, "Code"), code),
       note,
       submit,
-      h("button", { type: "button", class: "btn btn-small", onClick: () => ctx.navigate("#/login") }, "Voltar"),
+      h("button", { type: "button", class: "btn btn-small", onClick: () => ctx.navigate("#/login") }, "Back"),
     );
     form.replaceWith(step);
     code.focus();

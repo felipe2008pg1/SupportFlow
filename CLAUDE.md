@@ -4,7 +4,7 @@ Read this first, then `ARCHITECTURE.md`, `TODO.md`, `DECISIONS.md`, `CHANGELOG_A
 
 ## Purpose
 SupportFlow: role-based IT help desk / ITSM (tickets, SLA, users, analytics). Personal learning project on GitHub
-(`felipe2008pg1/SupportFlow`), **security-first** (OWASP). Not production-audited. UI language: pt-BR. Code/comments: English.
+(`felipe2008pg1/SupportFlow`), **security-first** (OWASP). Not production-audited. UI language: English (translated in session 3). Code/comments/docs: English.
 
 ## Stack
 - Backend: Python 3.12, FastAPI 0.162, SQLAlchemy 2.0 (sync), Alembic, Pydantic v2 + pydantic-settings, PyJWT (HS256), argon2-cffi, cryptography (Fernet), uvicorn.
@@ -42,7 +42,7 @@ Frontend syntax check: `node --check` each file in `frontend/js`. Docker: `docke
 
 ## Working with this user (important)
 - Replies in **Portuguese (pt-BR)**, direct and concise; senior-engineer tone; call out flawed assumptions; production-ready, secure code.
-- **Everything inside the repository (code, comments, docs, commit messages) must be in English** — explicit user rule. Only the chat replies are Portuguese. UI strings in `frontend/js/ui.js` and views are still pt-BR (D10): ask before translating them (see `TODO.md`).
+- **Everything inside the repository (code, comments, docs, commit messages) must be in English** — explicit user rule. Only the chat replies are Portuguese.  The UI is English too (D20): new UI strings must be written in English.
 - **Delivery = `git am` patches.** Commit in the sandbox, `git format-patch -1 -o /mnt/user-data/outputs`, present the file. The sandbox clone and the user's clone have *different commit hashes*, so a patch only applies if every file it touches is byte-identical on both sides. Before sending a patch that touches a doc the user may have edited (`README.md`, `SECURITY.md`), ask for or inspect the state, or tell the user to apply with `git am --exclude=<file>` and edit that file with a small script. **Never overwrite a user-owned file without asking** (README incident, see CHANGELOG_AI).
 - Give **one command block at a time**; never leave placeholders like `CAMINHO`/`HASH_...` (the user pastes literally). The patch lands in `Downloads`; locate it with `Get-ChildItem "$env:USERPROFILE\Downloads" -Filter "<prefix>*.patch" | Sort-Object LastWriteTime -Descending | Select-Object -First 1`. Always end with a read-only check (`git status -sb; git log --oneline -4`) and **ask for the output before suggesting `git push`**. Do not suggest `git am --abort` / discarding changes before inspecting.
 - Environment: Windows/PowerShell, **no Docker** on this PC (SQLite dev mode; PostgreSQL verification is done in the assistant sandbox with `apt install postgresql`, which works). `core.autocrlf=true`. **Working clone: `C:\Users\FAMÍLIA\Documents\projetos_programação\supportflow_O\SupportFlow-new`** (fresh clone of GitHub, `origin/main` = source of truth). The sibling folder `...\supportflow_O\SupportFlow` is a stale pre-session-2 copy (untracked files, behind origin): do not use it.

@@ -38,7 +38,7 @@ function slaCard(title, s) {
     { class: "card" },
     h("h2", {}, title),
     h("div", { class: "kpi" }, h("strong", {}, pct(s.compliance_rate)), h("span", { class: "muted" }, "cumprimento")),
-    h("p", { class: "muted" }, `No prazo: ${s.met} · Com atraso: ${s.met_late} · Estourados: ${s.breached}`),
+    h("p", { class: "muted" }, `On time: ${s.met} · Late: ${s.met_late} · Breached: ${s.breached}`),
   );
 }
 
@@ -47,10 +47,10 @@ function dailyChart(days) {
   return h(
     "section",
     { class: "card" },
-    h("h2", {}, "Tickets criados por dia"),
+    h("h2", {}, "Tickets created per day"),
     h(
       "div",
-      { class: "chart", role: "img", "aria-label": `Tickets criados por dia, total ${days.reduce((a, d) => a + d.count, 0)}` },
+      { class: "chart", role: "img", "aria-label": `Tickets created per day, total ${days.reduce((a, d) => a + d.count, 0)}` },
       days.map((d) => {
         const fill = h("div", { class: "col-fill" });
         fill.style.height = `${(d.count / max) * 100}%`;
@@ -62,36 +62,36 @@ function dailyChart(days) {
 
 export async function render(view, ctx) {
   if (!isStaff(ctx.user)) {
-    view.append(h("p", { class: "alert", role: "alert" }, "Acesso restrito à equipe de atendimento."));
+    view.append(h("p", { class: "alert", role: "alert" }, "Restricted to support staff."));
     return;
   }
-  const period = select([["7", "Últimos 7 dias"], ["30", "Últimos 30 dias"], ["90", "Últimos 90 dias"], ["365", "Último ano"]], "30");
+  const period = select([["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["365", "Last year"]], "30");
   const out = h("div");
 
   async function load() {
-    out.replaceChildren(h("p", { class: "muted" }, "Carregando…"));
+    out.replaceChildren(h("p", { class: "muted" }, "Loading…"));
     try {
       const d = await request("/analytics/summary", { query: { days: period.value } });
       out.replaceChildren(
         h(
           "div",
           { class: "kpis" },
-          kpi("Criados no período", d.totals.created),
-          kpi("Resolvidos no período", d.totals.resolved),
-          kpi("Abertos agora", d.totals.open_now),
-          kpi("Tempo médio da 1ª resposta", fmtDuration(d.avg_first_response_seconds)),
-          kpi("Tempo médio de resolução", fmtDuration(d.avg_resolution_seconds)),
+          kpi("Created in period", d.totals.created),
+          kpi("Resolved in period", d.totals.resolved),
+          kpi("Open now", d.totals.open_now),
+          kpi("Avg. first response time", fmtDuration(d.avg_first_response_seconds)),
+          kpi("Avg. resolution time", fmtDuration(d.avg_resolution_seconds)),
         ),
-        h("div", { class: "grid2" }, slaCard("SLA de primeira resposta", d.sla.response), slaCard("SLA de resolução", d.sla.resolution)),
-        h("div", { class: "grid2" }, bars("Fila atual por status", d.by_status, STATUS), bars("Criados no período por prioridade", d.by_priority, PRIORITY)),
+        h("div", { class: "grid2" }, slaCard("First response SLA", d.sla.response), slaCard("Resolution SLA", d.sla.resolution)),
+        h("div", { class: "grid2" }, bars("Current queue by status", d.by_status, STATUS), bars("Created in period by priority", d.by_priority, PRIORITY)),
         dailyChart(d.daily_created),
         h(
           "section",
           { class: "card" },
-          h("h2", {}, "Carga de trabalho (tickets abertos)"),
+          h("h2", {}, "Workload (open tickets)"),
           d.workload.length === 0
-            ? h("p", { class: "muted" }, "Nenhum ticket aberto.")
-            : h("ul", { class: "timeline" }, d.workload.map((w) => h("li", {}, `${w.assignee ? w.assignee.email : "Sem responsável"}: ${w.open_tickets}`))),
+            ? h("p", { class: "muted" }, "No open tickets.")
+            : h("ul", { class: "timeline" }, d.workload.map((w) => h("li", {}, `${w.assignee ? w.assignee.email : "Unassigned"}: ${w.open_tickets}`))),
         ),
       );
     } catch (err) {

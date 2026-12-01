@@ -6,7 +6,7 @@
 - [ ] Manually test in a real browser the PATCH flows fixed in CORS: ticket priority change, user role change/deactivate. (Automated tests don't enforce CORS.)
 
 ## P1 — next development task
-- [ ] Ask the user whether UI strings (pt-BR, `ui.js` + views + `index.html`) should also be translated to English, given the "everything in the repo in English" rule (D20). Do not translate without confirmation.
+- [x] UI translated to English (session 3, D20). Re-check all screens in a browser for leftover Portuguese or layout overflow (English strings have different lengths).
 - [ ] Browser test of forced-enrolment + MFA screens (never run in a real browser).
 - [ ] MFA polish: render QR code (needs a CSP-safe, dependency-free generator), encryption-key rotation (MultiFernet), e2e browser test of the MFA screens.
 

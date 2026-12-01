@@ -52,7 +52,7 @@ function renderShell() {
         {},
         h("a", { href: "#/tickets" }, "Tickets"),
         isStaff(state.user) && h("a", { href: "#/analytics" }, "Analytics"),
-        state.user.role === "admin" && h("a", { href: "#/users" }, "Usuários"),
+        state.user.role === "admin" && h("a", { href: "#/users" }, "Users"),
       ),
       h(
         "div",
@@ -69,7 +69,7 @@ function renderShell() {
               ctx.navigate("#/login");
             },
           },
-          "Sair",
+          "Sign out",
         ),
       ),
     ),

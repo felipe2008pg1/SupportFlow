@@ -19,13 +19,13 @@ export async function renderList(view, ctx) {
   const state = { offset: 0, status: "", priority: "", mine: false, overdue: false };
   const results = h("div");
 
-  const status = select([["", "Todos os status"], ...Object.entries(STATUS)], "");
-  const priority = select([["", "Todas as prioridades"], ...Object.entries(PRIORITY)], "");
+  const status = select([["", "All statuses"], ...Object.entries(STATUS)], "");
+  const priority = select([["", "All priorities"], ...Object.entries(PRIORITY)], "");
   const mine = h("input", { type: "checkbox" });
   const overdue = h("input", { type: "checkbox" });
 
   async function load() {
-    results.replaceChildren(h("p", { class: "muted" }, "Carregando…"));
+    results.replaceChildren(h("p", { class: "muted" }, "Loading…"));
     try {
       const data = await request("/tickets", {
         query: {
@@ -44,7 +44,7 @@ export async function renderList(view, ctx) {
   }
 
   function table(data) {
-    if (!data.items.length) return h("p", { class: "muted" }, "Nenhum ticket encontrado.");
+    if (!data.items.length) return h("p", { class: "muted" }, "No tickets found.");
     return h(
       "div",
       { class: "table-wrap" },
@@ -57,7 +57,7 @@ export async function renderList(view, ctx) {
           h(
             "tr",
             {},
-            ["Título", "Status", "Prioridade", "SLA", "Solicitante", "Responsável", "Criado em"].map(
+            ["Title", "Status", "Priority", "SLA", "Requester", "Assignee", "Created at"].map(
               (t) => h("th", { scope: "col" }, t),
             ),
           ),
@@ -89,7 +89,7 @@ export async function renderList(view, ctx) {
     return h(
       "div",
       { class: "pager" },
-      h("span", { class: "muted" }, `${from}–${to} de ${data.total}`),
+      h("span", { class: "muted" }, `${from}–${to} of ${data.total}`),
       h(
         "button",
         {
@@ -101,7 +101,7 @@ export async function renderList(view, ctx) {
             load();
           },
         },
-        "Anterior",
+        "Previous",
       ),
       h(
         "button",
@@ -114,7 +114,7 @@ export async function renderList(view, ctx) {
             load();
           },
         },
-        "Próxima",
+        "Next",
       ),
     );
   }
@@ -134,15 +134,15 @@ export async function renderList(view, ctx) {
       "div",
       { class: "page-head" },
       h("h1", {}, "Tickets"),
-      h("a", { class: "btn btn-primary", href: "#/tickets/new" }, "Novo ticket"),
+      h("a", { class: "btn btn-primary", href: "#/tickets/new" }, "New ticket"),
     ),
     h(
       "div",
       { class: "filters" },
       status,
       priority,
-      staff && h("label", { class: "check" }, mine, " Atribuídos a mim"),
-      h("label", { class: "check" }, overdue, " Somente vencidos"),
+      staff && h("label", { class: "check" }, mine, " Assigned to me"),
+      h("label", { class: "check" }, overdue, " Overdue only"),
     ),
     results,
   );
@@ -156,7 +156,7 @@ export async function render(view, ctx) {
   const levels = Object.entries(PRIORITY).filter(([k]) => staff || k !== "critical");
   const priority = select(levels, "medium");
   const message = h("div", { "aria-live": "polite" });
-  const button = h("button", { type: "submit", class: "btn btn-primary" }, "Criar ticket");
+  const button = h("button", { type: "submit", class: "btn btn-primary" }, "Create ticket");
 
   view.append(
     h(
@@ -183,16 +183,16 @@ export async function render(view, ctx) {
           }
         },
       },
-      h("h1", {}, "Novo ticket"),
-      field("Título", title),
-      field("Descrição", description),
-      field("Prioridade", priority),
+      h("h1", {}, "New ticket"),
+      field("Title", title),
+      field("Description", description),
+      field("Priority", priority),
       message,
       h(
         "div",
         { class: "actions" },
         button,
-        h("a", { class: "btn", href: "#/tickets" }, "Cancelar"),
+        h("a", { class: "btn", href: "#/tickets" }, "Cancel"),
       ),
     ),
   );

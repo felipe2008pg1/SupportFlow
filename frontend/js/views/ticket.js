@@ -22,13 +22,13 @@ const NEXT = {
 };
 const REQUESTER_OK = new Set(["open>closed", "resolved>closed", "resolved>open"]);
 const ACTION_LABEL = {
-  in_progress: "Iniciar atendimento",
-  waiting: "Aguardar solicitante",
-  resolved: "Marcar como resolvido",
-  closed: "Fechar",
-  open: "Reabrir",
+  in_progress: "Start working",
+  waiting: "Wait for requester",
+  resolved: "Mark as resolved",
+  closed: "Close",
+  open: "Reopen",
 };
-const EVENT_LABEL = { created: "Ticket criado", assigned: "Responsável alterado" };
+const EVENT_LABEL = { created: "Ticket created", assigned: "Assignee changed" };
 
 export async function render(view, ctx, rawId) {
   const id = encodeURIComponent(rawId);
@@ -83,7 +83,7 @@ export async function render(view, ctx, rawId) {
           class: "btn",
           type: "button",
           onClick: () => {
-            if (n === "closed" && !window.confirm("Fechar este ticket? Essa ação é definitiva.")) return;
+            if (n === "closed" && !window.confirm("Close this ticket? This cannot be undone.")) return;
             act(() => post("/status", { status: n }));
           },
         },
@@ -97,18 +97,18 @@ export async function render(view, ctx, rawId) {
       prio.addEventListener("change", () =>
         act(() => request(`/tickets/${id}`, { method: "PATCH", json: { priority: prio.value } })),
       );
-      controls.push(h("label", { class: "inline" }, "Prioridade ", prio));
+      controls.push(h("label", { class: "inline" }, "Priority ", prio));
 
       if (isAdmin) {
         const who = select(
-          [["", "— sem responsável —"], ...people.map((u) => [u.id, `${u.email} (${ROLE[u.role]})`])],
+          [["", "— unassigned —"], ...people.map((u) => [u.id, `${u.email} (${ROLE[u.role]})`])],
           t.assignee ? t.assignee.id : "",
         );
         controls.push(
           h(
             "label",
             { class: "inline" },
-            "Responsável ",
+            "Assignee ",
             who,
             h(
               "button",
@@ -117,7 +117,7 @@ export async function render(view, ctx, rawId) {
                 type: "button",
                 onClick: () => act(() => post("/assign", { assignee_id: who.value || null })),
               },
-              "Aplicar",
+              "Apply",
             ),
           ),
         );
@@ -126,7 +126,7 @@ export async function render(view, ctx, rawId) {
           h(
             "button",
             { class: "btn", type: "button", onClick: () => act(() => post("/assign", { assignee_id: me })) },
-            "Assumir ticket",
+            "Take ticket",
           ),
         );
       } else if (t.assignee.id === me) {
@@ -134,7 +134,7 @@ export async function render(view, ctx, rawId) {
           h(
             "button",
             { class: "btn", type: "button", onClick: () => act(() => post("/assign", { assignee_id: null })) },
-            "Liberar ticket",
+            "Release ticket",
           ),
         );
       }
@@ -147,8 +147,8 @@ export async function render(view, ctx, rawId) {
         { class: "sla-item" },
         h("strong", {}, label),
         badge(SLA[status], status),
-        h("span", { class: "muted" }, `Prazo: ${fmtDate(dueAt)}`),
-        doneAt && h("span", { class: "muted" }, `Em: ${fmtDate(doneAt)}`),
+        h("span", { class: "muted" }, `Due: ${fmtDate(dueAt)}`),
+        doneAt && h("span", { class: "muted" }, `Done: ${fmtDate(doneAt)}`),
       );
 
     const body = h("textarea", { required: true, maxlength: 5000, rows: 4, disabled: closed });
@@ -168,9 +168,9 @@ export async function render(view, ctx, rawId) {
           });
         },
       },
-      h("label", { class: "field" }, h("span", {}, "Novo comentário"), body),
-      staff && h("label", { class: "check" }, internal, " Nota interna (invisível ao solicitante)"),
-      h("button", { class: "btn btn-primary", type: "submit", disabled: closed }, "Comentar"),
+      h("label", { class: "field" }, h("span", {}, "New comment"), body),
+      staff && h("label", { class: "check" }, internal, " Internal note (hidden from the requester)"),
+      h("button", { class: "btn btn-primary", type: "submit", disabled: closed }, "Comment"),
     );
 
     return [
@@ -184,31 +184,31 @@ export async function render(view, ctx, rawId) {
       h(
         "dl",
         { class: "meta" },
-        h("dt", {}, "Solicitante"), h("dd", {}, t.requester.email),
-        h("dt", {}, "Responsável"), h("dd", {}, t.assignee ? t.assignee.email : "—"),
-        h("dt", {}, "Criado em"), h("dd", {}, fmtDate(t.created_at)),
-        h("dt", {}, "Atualizado em"), h("dd", {}, fmtDate(t.updated_at)),
-        h("dt", {}, "Resolvido em"), h("dd", {}, fmtDate(t.resolved_at)),
+        h("dt", {}, "Requester"), h("dd", {}, t.requester.email),
+        h("dt", {}, "Assignee"), h("dd", {}, t.assignee ? t.assignee.email : "—"),
+        h("dt", {}, "Created at"), h("dd", {}, fmtDate(t.created_at)),
+        h("dt", {}, "Updated at"), h("dd", {}, fmtDate(t.updated_at)),
+        h("dt", {}, "Resolved at"), h("dd", {}, fmtDate(t.resolved_at)),
       ),
       h(
         "section",
         { class: "card" },
-        h("h2", {}, "SLA", sla.paused && badge("Relógio pausado", "paused")),
-        slaRow("Primeira resposta", sla.response_due_at, sla.response_status, t.first_response_at),
-        slaRow("Resolução", sla.resolution_due_at, sla.resolution_status, t.resolved_at),
+        h("h2", {}, "SLA", sla.paused && badge("Clock paused", "paused")),
+        slaRow("First response", sla.response_due_at, sla.response_status, t.first_response_at),
+        slaRow("Resolution", sla.resolution_due_at, sla.resolution_status, t.resolved_at),
       ),
       (statusButtons.length || controls.length) &&
-        h("section", { class: "card actions" }, h("h2", {}, "Ações"), statusButtons, controls),
+        h("section", { class: "card actions" }, h("h2", {}, "Actions"), statusButtons, controls),
       h(
         "section",
         { class: "card" },
-        h("h2", {}, `Comentários (${comments.length})`),
-        comments.length === 0 && h("p", { class: "muted" }, "Sem comentários ainda."),
+        h("h2", {}, `Comments (${comments.length})`),
+        comments.length === 0 && h("p", { class: "muted" }, "No comments yet."),
         comments.map((c) =>
           h(
             "article",
             { class: c.internal ? "comment internal" : "comment" },
-            h("header", {}, h("strong", {}, c.author.email), " · ", fmtDate(c.created_at), c.internal && badge("Nota interna", "paused")),
+            h("header", {}, h("strong", {}, c.author.email), " · ", fmtDate(c.created_at), c.internal && badge("Internal note", "paused")),
             h("p", { class: "pre-wrap" }, c.body),
           ),
         ),
@@ -218,7 +218,7 @@ export async function render(view, ctx, rawId) {
         h(
           "section",
           { class: "card" },
-          h("h2", {}, "Histórico"),
+          h("h2", {}, "History"),
           h(
             "ul",
             { class: "timeline" },
@@ -227,7 +227,7 @@ export async function render(view, ctx, rawId) {
                 e.event_type === "status_changed"
                   ? `Status: ${STATUS[e.old_value]} → ${STATUS[e.new_value]}`
                   : e.event_type === "priority_changed"
-                    ? `Prioridade: ${PRIORITY[e.old_value]} → ${PRIORITY[e.new_value]}`
+                    ? `Priority: ${PRIORITY[e.old_value]} → ${PRIORITY[e.new_value]}`
                     : EVENT_LABEL[e.event_type] || e.event_type;
               return h("li", {}, text, h("span", { class: "muted" }, ` · ${fmtDate(e.created_at)}`));
             }),

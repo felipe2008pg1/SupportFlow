@@ -7,7 +7,7 @@ const ROLES = Object.entries(ROLE);
 
 export async function render(view, ctx) {
   if (ctx.user.role !== "admin") {
-    view.append(h("p", { class: "alert", role: "alert" }, "Acesso restrito a administradores."));
+    view.append(h("p", { class: "alert", role: "alert" }, "Restricted to administrators."));
     return;
   }
   const state = { q: "", role: "", active: "", offset: 0 };
@@ -20,7 +20,7 @@ export async function render(view, ctx) {
   const uid = (u) => encodeURIComponent(u.id);
 
   async function load() {
-    results.replaceChildren(h("p", { class: "muted" }, "Carregando…"));
+    results.replaceChildren(h("p", { class: "muted" }, "Loading…"));
     try {
       const data = await request("/users", {
         query: { q: state.q, role: state.role, is_active: state.active, limit: PAGE, offset: state.offset },
@@ -32,14 +32,14 @@ export async function render(view, ctx) {
   }
 
   function table(data) {
-    if (!data.items.length) return h("p", { class: "muted" }, "Nenhum usuário encontrado.");
+    if (!data.items.length) return h("p", { class: "muted" }, "No users found.");
     return h(
       "div",
       { class: "table-wrap" },
       h(
         "table",
         {},
-        h("thead", {}, h("tr", {}, ["E-mail", "Papel", "Status", "MFA", "Criado em", ""].map((t) => h("th", { scope: "col" }, t)))),
+        h("thead", {}, h("tr", {}, ["E-mail", "Role", "Status", "MFA", "Created at", ""].map((t) => h("th", { scope: "col" }, t)))),
         h(
           "tbody",
           {},
@@ -49,10 +49,10 @@ export async function render(view, ctx) {
               {},
               h("td", {}, u.email),
               h("td", {}, ROLE[u.role]),
-              h("td", {}, badge(u.is_active ? "Ativo" : "Inativo", u.is_active ? "ok" : "breached")),
-              h("td", {}, u.mfa_enabled ? "Ativo" : "—"),
+              h("td", {}, badge(u.is_active ? "Active" : "Inactive", u.is_active ? "ok" : "breached")),
+              h("td", {}, u.mfa_enabled ? "Active" : "—"),
               h("td", {}, fmtDate(u.created_at)),
-              h("td", {}, h("button", { class: "btn btn-small", type: "button", onClick: () => manage(u) }, "Gerenciar")),
+              h("td", {}, h("button", { class: "btn btn-small", type: "button", onClick: () => manage(u) }, "Manage")),
             ),
           ),
         ),
@@ -70,16 +70,16 @@ export async function render(view, ctx) {
     return h(
       "div",
       { class: "pager" },
-      h("span", { class: "muted" }, `${from}–${to} de ${data.total}`),
-      h("button", { class: "btn btn-small", type: "button", disabled: data.offset === 0, onClick: go(-PAGE) }, "Anterior"),
-      h("button", { class: "btn btn-small", type: "button", disabled: data.offset + data.limit >= data.total, onClick: go(PAGE) }, "Próxima"),
+      h("span", { class: "muted" }, `${from}–${to} of ${data.total}`),
+      h("button", { class: "btn btn-small", type: "button", disabled: data.offset === 0, onClick: go(-PAGE) }, "Previous"),
+      h("button", { class: "btn btn-small", type: "button", disabled: data.offset + data.limit >= data.total, onClick: go(PAGE) }, "Next"),
     );
   }
 
   function manage(u) {
     const self = u.id === ctx.user.id;
     const role = select(ROLES, u.role);
-    const pw = h("input", { type: "password", minlength: 12, maxlength: 128, autocomplete: "new-password", placeholder: "Nova senha (mín. 12)" });
+    const pw = h("input", { type: "password", minlength: 12, maxlength: 128, autocomplete: "new-password", placeholder: "New password (min. 12)" });
     const patch = async (json, okText) => {
       try {
         const updated = await request(`/users/${uid(u)}`, { method: "PATCH", json });
@@ -91,22 +91,22 @@ export async function render(view, ctx) {
       }
     };
     const controls = self
-      ? h("p", { class: "muted" }, "Você não pode alterar o próprio papel ou status. Use “Minha conta” para trocar sua senha.")
+      ? h("p", { class: "muted" }, "You cannot change your own role or status. Use “My account” to change your password.")
       : h(
           "div",
           { class: "stack" },
-          h("label", { class: "inline" }, "Papel ", role, h("button", { class: "btn btn-small", type: "button", onClick: () => patch({ role: role.value }, "Papel atualizado.") }, "Salvar")),
+          h("label", { class: "inline" }, "Role ", role, h("button", { class: "btn btn-small", type: "button", onClick: () => patch({ role: role.value }, "Role updated.") }, "Save")),
           h(
             "button",
             {
               class: "btn",
               type: "button",
               onClick: () => {
-                const verb = u.is_active ? "Desativar" : "Reativar";
-                if (window.confirm(`${verb} ${u.email}?`)) patch({ is_active: !u.is_active }, u.is_active ? "Usuário desativado e sessões encerradas." : "Usuário reativado.");
+                const verb = u.is_active ? "Deactivate" : "Reactivate";
+                if (window.confirm(`${verb} ${u.email}?`)) patch({ is_active: !u.is_active }, u.is_active ? "User deactivated and sessions revoked." : "User reactivated.");
               },
             },
-            u.is_active ? "Desativar usuário" : "Reativar usuário",
+            u.is_active ? "Deactivate user" : "Reactivate user",
           ),
           u.mfa_enabled &&
             h(
@@ -115,10 +115,10 @@ export async function render(view, ctx) {
                 class: "btn",
                 type: "button",
                 onClick: async () => {
-                  if (!window.confirm(`Remover o MFA de ${u.email}? As sessões dele serão encerradas.`)) return;
+                  if (!window.confirm(`Remove MFA for ${u.email}? Their sessions will be revoked.`)) return;
                   try {
                     await request(`/users/${uid(u)}/mfa/reset`, { method: "POST" });
-                    say("MFA removido e sessões encerradas.");
+                    say("MFA removed and sessions revoked.");
                     await load();
                     manage({ ...u, mfa_enabled: false });
                   } catch (err) {
@@ -126,12 +126,12 @@ export async function render(view, ctx) {
                   }
                 },
               },
-              "Remover MFA (perda do dispositivo)",
+              "Remove MFA (lost device)",
             ),
           h(
             "label",
             { class: "inline" },
-            "Redefinir senha ",
+            "Reset password ",
             pw,
             h(
               "button",
@@ -139,22 +139,22 @@ export async function render(view, ctx) {
                 class: "btn btn-small",
                 type: "button",
                 onClick: async () => {
-                  if (pw.value.length < 12) return warn("A nova senha deve ter ao menos 12 caracteres.");
-                  if (!window.confirm(`Redefinir a senha de ${u.email}? As sessões dele serão encerradas.`)) return;
+                  if (pw.value.length < 12) return warn("The new password must be at least 12 characters long.");
+                  if (!window.confirm(`Reset the password for ${u.email}? Their sessions will be revoked.`)) return;
                   try {
                     await request(`/users/${uid(u)}/reset-password`, { method: "POST", json: { new_password: pw.value } });
                     pw.value = "";
-                    say("Senha redefinida e sessões encerradas.");
+                    say("Password reset and sessions revoked.");
                   } catch (err) {
                     fail(err);
                   }
                 },
               },
-              "Redefinir",
+              "Reset",
             ),
           ),
         );
-    panel.replaceChildren(h("section", { class: "card" }, h("h2", {}, `Gerenciar: ${u.email}`), controls));
+    panel.replaceChildren(h("section", { class: "card" }, h("h2", {}, `Manage: ${u.email}`), controls));
   }
 
   const newEmail = h("input", { type: "email", required: true, maxlength: 320, autocomplete: "off" });
@@ -168,7 +168,7 @@ export async function render(view, ctx) {
         event.preventDefault();
         try {
           const user = await request("/users", { method: "POST", json: { email: newEmail.value.trim(), password: newPw.value, role: newRole.value } });
-          say(`Usuário ${user.email} criado.`);
+          say(`User ${user.email} created.`);
           newEmail.value = "";
           newPw.value = "";
           await load();
@@ -178,14 +178,14 @@ export async function render(view, ctx) {
       },
     },
     field("E-mail", newEmail),
-    field("Senha inicial (12 a 128 caracteres)", newPw),
-    field("Papel", newRole),
-    h("button", { class: "btn btn-primary", type: "submit" }, "Criar usuário"),
+    field("Initial password (12 to 128 characters)", newPw),
+    field("Role", newRole),
+    h("button", { class: "btn btn-primary", type: "submit" }, "Create user"),
   );
 
-  const q = h("input", { type: "search", maxlength: 100, placeholder: "Buscar por e-mail" });
-  const roleFilter = select([["", "Todos os papéis"], ...ROLES], "");
-  const activeFilter = select([["", "Ativos e inativos"], ["true", "Somente ativos"], ["false", "Somente inativos"]], "");
+  const q = h("input", { type: "search", maxlength: 100, placeholder: "Search by e-mail" });
+  const roleFilter = select([["", "All roles"], ...ROLES], "");
+  const activeFilter = select([["", "Active and inactive"], ["true", "Active only"], ["false", "Inactive only"]], "");
   const apply = () => {
     state.q = q.value.trim();
     state.role = roleFilter.value;
@@ -196,10 +196,10 @@ export async function render(view, ctx) {
   for (const el of [roleFilter, activeFilter]) el.addEventListener("change", apply);
 
   view.append(
-    h("div", { class: "page-head" }, h("h1", {}, "Usuários")),
+    h("div", { class: "page-head" }, h("h1", {}, "Users")),
     notice,
-    h("details", { class: "card" }, h("summary", {}, "Novo usuário"), createForm),
-    h("form", { class: "filters", onSubmit: (e) => { e.preventDefault(); apply(); } }, q, roleFilter, activeFilter, h("button", { class: "btn", type: "submit" }, "Buscar")),
+    h("details", { class: "card" }, h("summary", {}, "New user"), createForm),
+    h("form", { class: "filters", onSubmit: (e) => { e.preventDefault(); apply(); } }, q, roleFilter, activeFilter, h("button", { class: "btn", type: "submit" }, "Search")),
     results,
     panel,
   );

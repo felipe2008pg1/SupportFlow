@@ -24,7 +24,7 @@ function messageFrom(body, status) {
   if (Array.isArray(detail)) {
     return detail.map((e) => `${(e.loc || []).slice(1).join(".")}: ${e.msg}`).join("; ");
   }
-  return `Erro ${status}`;
+  return `Error ${status}`;
 }
 
 async function send(path, { method = "GET", json, query, auth = true } = {}) {
@@ -43,7 +43,7 @@ async function send(path, { method = "GET", json, query, auth = true } = {}) {
       credentials: "include",
     });
   } catch {
-    throw new ApiError(0, "Não foi possível conectar à API.");
+    throw new ApiError(0, "Could not reach the API.");
   }
 }
 

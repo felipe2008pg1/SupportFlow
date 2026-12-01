@@ -2,30 +2,30 @@ import { ApiError } from "./api.js";
 import { h } from "./dom.js";
 
 export const STATUS = {
-  open: "Aberto",
-  in_progress: "Em andamento",
-  waiting: "Aguardando solicitante",
-  resolved: "Resolvido",
-  closed: "Fechado",
+  open: "Open",
+  in_progress: "In progress",
+  waiting: "Waiting on requester",
+  resolved: "Resolved",
+  closed: "Closed",
 };
-export const PRIORITY = { low: "Baixa", medium: "Média", high: "Alta", critical: "Crítica" };
+export const PRIORITY = { low: "Low", medium: "Medium", high: "High", critical: "Critical" };
 export const SLA = {
-  ok: "No prazo",
-  at_risk: "Em risco",
-  breached: "Estourado",
-  met: "Cumprido",
-  met_late: "Cumprido com atraso",
-  paused: "Pausado",
+  ok: "On time",
+  at_risk: "At risk",
+  breached: "Breached",
+  met: "Met",
+  met_late: "Met late",
+  paused: "Paused",
   not_applicable: "N/A",
 };
-export const ROLE = { requester: "Solicitante", technician: "Técnico", admin: "Administrador" };
+export const ROLE = { requester: "Requester", technician: "Technician", admin: "Administrator" };
 
 export const isStaff = (user) => user.role === "technician" || user.role === "admin";
 
 export function fmtDate(iso) {
   if (!iso) return "—";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("pt-BR");
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("en-US");
 }
 
 export const badge = (text, kind) => h("span", { class: `badge badge-${kind}` }, text);
@@ -43,7 +43,7 @@ export function slaBadge(sla) {
 }
 
 export function errorMessage(err) {
-  return err instanceof ApiError ? err.message : "Erro inesperado. Tente novamente.";
+  return err instanceof ApiError ? err.message : "Unexpected error. Please try again.";
 }
 
 export const errorBox = (err) => h("p", { class: "alert", role: "alert" }, errorMessage(err));

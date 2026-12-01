@@ -7,7 +7,7 @@ export async function render(view, ctx) {
   const next = h("input", { type: "password", required: true, minlength: 12, maxlength: 128, autocomplete: "new-password" });
   const confirm = h("input", { type: "password", required: true, minlength: 12, maxlength: 128, autocomplete: "new-password" });
   const message = h("div", { "aria-live": "polite" });
-  const button = h("button", { type: "submit", class: "btn btn-primary" }, "Alterar senha");
+  const button = h("button", { type: "submit", class: "btn btn-primary" }, "Change password");
 
   const form = h(
     "form",
@@ -16,15 +16,15 @@ export async function render(view, ctx) {
       onSubmit: async (event) => {
         event.preventDefault();
         message.replaceChildren();
-        if (next.value.length < 12) return message.replaceChildren(h("p", { class: "alert", role: "alert" }, "A nova senha deve ter ao menos 12 caracteres."));
-        if (next.value !== confirm.value) return message.replaceChildren(h("p", { class: "alert", role: "alert" }, "A confirmação não confere com a nova senha."));
+        if (next.value.length < 12) return message.replaceChildren(h("p", { class: "alert", role: "alert" }, "The new password must be at least 12 characters long."));
+        if (next.value !== confirm.value) return message.replaceChildren(h("p", { class: "alert", role: "alert" }, "The confirmation does not match the new password."));
         button.disabled = true;
         try {
           await request("/users/me/password", { method: "POST", json: { current_password: current.value, new_password: next.value } });
           // The server revoked every session, so sign in again with the new password.
           await logout();
           ctx.setUser(null);
-          ctx.flash = "Senha alterada. Entre novamente com a nova senha.";
+          ctx.flash = "Password changed. Sign in again with your new password.";
           ctx.navigate("#/login");
         } catch (err) {
           message.replaceChildren(errorBox(err));
@@ -32,12 +32,12 @@ export async function render(view, ctx) {
         }
       },
     },
-    h("h1", {}, "Minha conta"),
+    h("h1", {}, "My account"),
     h("p", { class: "muted" }, `${ctx.user.email} · ${ROLE[ctx.user.role]}`),
-    h("h2", {}, "Alterar senha"),
-    field("Senha atual", current),
-    field("Nova senha (12 a 128 caracteres)", next),
-    field("Confirmar nova senha", confirm),
+    h("h2", {}, "Change password"),
+    field("Current password", current),
+    field("New password (12 to 128 characters)", next),
+    field("Confirm new password", confirm),
     message,
     button,
   );
@@ -58,7 +58,7 @@ function mfaCard(ctx) {
     h(
       "div",
       {},
-      h("p", { class: "alert", role: "alert" }, "Guarde estes códigos de recuperação agora. Eles não serão exibidos novamente e cada um funciona uma única vez."),
+      h("p", { class: "alert", role: "alert" }, "Save these recovery codes now. They will not be shown again and each one works only once."),
       h("ul", { class: "recovery-codes" }, codes.map((c) => h("li", {}, c))),
     );
 
@@ -66,9 +66,9 @@ function mfaCard(ctx) {
     message.replaceChildren();
     try {
       const status = await request("/users/me/mfa");
-      card.replaceChildren(h("h2", {}, "Verificação em duas etapas (MFA)"), message, status.enabled ? enabledView(status) : disabledView());
+      card.replaceChildren(h("h2", {}, "Two-step verification (MFA)"), message, status.enabled ? enabledView(status) : disabledView());
     } catch (err) {
-      card.replaceChildren(h("h2", {}, "Verificação em duas etapas (MFA)"), errorBox(err));
+      card.replaceChildren(h("h2", {}, "Two-step verification (MFA)"), errorBox(err));
     }
   }
 
@@ -82,15 +82,15 @@ function mfaCard(ctx) {
           try {
             const setup = await request("/users/me/mfa/setup", { method: "POST", json: { password: pw.value } });
             pw.value = "";
-            card.replaceChildren(h("h2", {}, "Verificação em duas etapas (MFA)"), message, confirmView(setup));
+            card.replaceChildren(h("h2", {}, "Two-step verification (MFA)"), message, confirmView(setup));
           } catch (err) {
             fail(err);
           }
         },
       },
-      h("p", { class: "muted" }, "Protege sua conta com um código temporário de um aplicativo autenticador. Recomendado para técnicos e administradores."),
-      field("Senha atual", pw),
-      h("button", { type: "submit", class: "btn btn-primary" }, "Ativar MFA"),
+      h("p", { class: "muted" }, "Protects your account with a temporary code from an authenticator app. Recommended for technicians and administrators."),
+      field("Current password", pw),
+      h("button", { type: "submit", class: "btn btn-primary" }, "Enable MFA"),
     );
     return start;
   }
@@ -105,17 +105,17 @@ function mfaCard(ctx) {
           try {
             const res = await request("/users/me/mfa/enable", { method: "POST", json: { code: code.value.trim() } });
             ctx.setUser(await request("/users/me"));
-            card.replaceChildren(h("h2", {}, "Verificação em duas etapas (MFA)"), h("p", { class: "success", role: "status" }, "MFA ativado."), showRecoveryCodes(res.recovery_codes));
+            card.replaceChildren(h("h2", {}, "Two-step verification (MFA)"), h("p", { class: "success", role: "status" }, "MFA enabled."), showRecoveryCodes(res.recovery_codes));
           } catch (err) {
             fail(err);
           }
         },
       },
-      h("p", {}, "No aplicativo autenticador, adicione uma conta digitando esta chave manualmente (tipo: baseado em tempo):"),
+      h("p", {}, "In your authenticator app, add an account by entering this key manually (type: time-based):"),
       h("p", { class: "secret" }, setup.secret),
-      h("p", { class: "muted" }, "Depois digite o código de 6 dígitos gerado para confirmar."),
-      field("Código de 6 dígitos", code),
-      h("button", { type: "submit", class: "btn btn-primary" }, "Confirmar e ativar"),
+      h("p", { class: "muted" }, "Then enter the 6-digit code it generates to confirm."),
+      field("6-digit code", code),
+      h("button", { type: "submit", class: "btn btn-primary" }, "Confirm and enable"),
     );
   }
 
@@ -129,28 +129,28 @@ function mfaCard(ctx) {
         type: "button",
         class: "btn",
         onClick: async () => {
-          if (!window.confirm("Desativar o MFA? Todas as suas sessões serão encerradas.")) return;
+          if (!window.confirm("Disable MFA? All your sessions will be signed out.")) return;
           try {
             await request("/users/me/mfa/disable", { method: "POST", json: proof() });
             // The server revoked every session.
             await logout();
             ctx.setUser(null);
-            ctx.flash = "MFA desativado. Entre novamente.";
+            ctx.flash = "MFA disabled. Sign in again.";
             ctx.navigate("#/login");
           } catch (err) {
             fail(err);
           }
         },
       },
-      "Desativar MFA",
+      "Disable MFA",
     );
     return h(
       "div",
       {},
-      h("p", { class: "success", role: "status" }, `MFA ativo. Códigos de recuperação restantes: ${status.recovery_codes_left}.`),
-      h("p", { class: "muted" }, "Para gerar novos códigos ou desativar o MFA, confirme sua senha e um código do aplicativo (ou de recuperação)."),
-      field("Senha atual", pw),
-      field("Código", code),
+      h("p", { class: "success", role: "status" }, `MFA is active. Recovery codes left: ${status.recovery_codes_left}.`),
+      h("p", { class: "muted" }, "To generate new codes or disable MFA, confirm your password and a code from the app (or a recovery code)."),
+      field("Current password", pw),
+      field("Code", code),
       h(
         "div",
         { class: "stack" },
@@ -162,15 +162,15 @@ function mfaCard(ctx) {
             onClick: async () => {
               try {
                 const res = await request("/users/me/mfa/recovery-codes", { method: "POST", json: proof() });
-                card.replaceChildren(h("h2", {}, "Verificação em duas etapas (MFA)"), showRecoveryCodes(res.recovery_codes));
+                card.replaceChildren(h("h2", {}, "Two-step verification (MFA)"), showRecoveryCodes(res.recovery_codes));
               } catch (err) {
                 fail(err);
               }
             },
           },
-          "Gerar novos códigos de recuperação",
+          "Generate new recovery codes",
         ),
-        status.required ? h("p", { class: "muted" }, "Sua função exige MFA: ele não pode ser desativado. Em caso de perda do dispositivo, peça a um administrador para removê-lo.") : disableButton,
+        status.required ? h("p", { class: "muted" }, "Your role requires MFA: it cannot be disabled. If you lose your device, ask an administrator to remove it.") : disableButton,
       ),
     );
   }
