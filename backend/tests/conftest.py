@@ -9,6 +9,10 @@ os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://test:test@localhost:
 os.environ.setdefault("SECRET_KEY", "test-secret-key-0123456789-abcdefghijkl")
 os.environ.setdefault("ALLOWED_ORIGINS", "http://localhost:8080")
 os.environ.setdefault("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver")
+# Behaviour-changing settings are forced (not setdefault) so tests never inherit the
+# developer's shell or backend/.env (e.g. MFA_REQUIRED_FOR_STAFF=true from manual testing).
+os.environ["ENVIRONMENT"] = "development"
+os.environ["MFA_REQUIRED_FOR_STAFF"] = "false"
 
 import pytest  # noqa: E402
 from sqlalchemy import create_engine  # noqa: E402

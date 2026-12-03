@@ -1,5 +1,5 @@
 // Draws a QR code from the module rows sent by the API using DOM nodes only
-// (no innerHTML, no data: images), so the strict CSP stays untouched.
+// (no HTML strings, no data: images), so the strict CSP stays untouched.
 const SVG_NS = "http://www.w3.org/2000/svg";
 const QUIET_ZONE = 4; // modules of empty margin that scanners require
 

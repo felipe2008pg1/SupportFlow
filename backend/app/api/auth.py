@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core import ratelimit
 from app.core.config import get_settings
+from app.core.qr import qr_rows
 from app.core.tokens import (
     TokenError,
     create_enrollment_token,
@@ -13,7 +14,6 @@ from app.core.tokens import (
     decode_enrollment_token,
     decode_mfa_token,
 )
-from app.core.qr import qr_rows
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.auth import (
