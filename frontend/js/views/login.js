@@ -1,5 +1,6 @@
 import { finishEnrollment, login, loginWithMfa, startEnrollment } from "../api.js";
 import { h } from "../dom.js";
+import { qrCode } from "../qr.js";
 import { errorBox } from "../ui.js";
 
 export async function render(view, ctx) {
@@ -75,7 +76,8 @@ export async function render(view, ctx) {
           }
         },
       },
-      h("p", {}, "Your role requires MFA. In your authenticator app, add an account by entering this key manually (type: time-based):"),
+      h("p", {}, "Your role requires MFA. Scan this QR code with your authenticator app, or add an account by entering this key manually (type: time-based):"),
+      qrCode(setup.qr_rows, "QR code for your authenticator app"),
       h("p", { class: "secret" }, setup.secret),
       h("label", { class: "field" }, h("span", {}, "6-digit code"), code),
       submit,

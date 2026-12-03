@@ -236,3 +236,13 @@ def test_mfa_token_expires(client):
     claims["exp"] = claims["iat"] - int(timedelta(minutes=1).total_seconds())
     expired = jwt.encode(claims, get_settings().secret_key, algorithm=ALGORITHM)
     assert client.post("/auth/login/mfa", json={"mfa_token": expired, "code": "123456"}).status_code == 401
+
+
+def test_setup_returns_scannable_qr_matrix(client):
+    from app.core.qr import qr_rows
+
+    _, h = session_for(client)
+    body = client.post("/users/me/mfa/setup", json={"password": PASSWORD}, headers=h).json()
+    rows = body["qr_rows"]
+    assert rows == qr_rows(body["otpauth_uri"])
+    assert len(rows) >= 21 and all(len(r) == len(rows) and set(r) <= {"0", "1"} for r in rows)

@@ -1,5 +1,6 @@
 import { logout, request } from "../api.js";
 import { h } from "../dom.js";
+import { qrCode } from "../qr.js";
 import { ROLE, errorBox, field } from "../ui.js";
 
 export async function render(view, ctx) {
@@ -111,7 +112,8 @@ function mfaCard(ctx) {
           }
         },
       },
-      h("p", {}, "In your authenticator app, add an account by entering this key manually (type: time-based):"),
+      h("p", {}, "Scan this QR code with your authenticator app, or add an account by entering this key manually (type: time-based):"),
+      qrCode(setup.qr_rows, "QR code for your authenticator app"),
       h("p", { class: "secret" }, setup.secret),
       h("p", { class: "muted" }, "Then enter the 6-digit code it generates to confirm."),
       field("6-digit code", code),

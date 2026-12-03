@@ -90,3 +90,11 @@ MFA is optional, not enforced for staff (see `TODO.md` P1). No QR code (manual k
 
 ### Unfinished
 `TODO.md` P0 (CI result, browser tests) and P1 (UI language question, MFA browser test).
+
+## Session 3 — 2026-12-03
+
+- UI translated to English (161 string replacements, `toLocaleString("en-US")`, `<html lang="en">`); D20.
+- CI: `postgres` job (migrate up, last migration reversible, `alembic check`); `bandit`/`pip-audit` pinned in `requirements-dev.txt`; `.gitattributes` (`eol=lf`); `*.db` ignored.
+- Incident: `backend/dev.db` (SQLite dev DB with a test admin) was committed in `6467acd` by `git add -A` and published; untracked in `f220d98`. It remains in history (test data only).
+- MFA QR code: `segno==1.6.6`, `core/qr.py`, `qr_rows` in both setup responses, `frontend/js/qr.js`. Verified end to end with a real decoder (zxing). 154 tests; ruff, bandit, pip-audit clean.
+- Dependabot bumps (alembic 1.20.1, pydantic 2.14.4, sqlalchemy 2.1.9) tested together: suite + PG migrations OK.

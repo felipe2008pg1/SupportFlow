@@ -149,3 +149,10 @@ def test_admin_reset_forces_reenrolment_on_next_login(client, enforced):
     assert client.post(f"/users/{uid}/mfa/reset", headers=admin_h).status_code == 204
     assert login(client).json()["mfa_enrollment_required"] is True
     assert admin_id != uid
+
+
+def test_enrollment_setup_returns_qr_matrix(client, enforced):
+    make_user(client, role=Role.TECHNICIAN)
+    token = login(client).json()["enrollment_token"]
+    r = client.post("/auth/mfa-enrollment/setup", json={"enrollment_token": token})
+    assert r.status_code == 200 and r.json()["qr_rows"] and r.headers["cache-control"] == "no-store"

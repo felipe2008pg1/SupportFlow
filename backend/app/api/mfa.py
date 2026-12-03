@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_roles
+from app.core.qr import qr_rows
 from app.db.session import get_db
 from app.models.user import Role, User
 from app.schemas import mfa as schemas
@@ -34,7 +35,7 @@ def setup(
 ) -> dict:
     response.headers.update(_NO_STORE)
     secret, uri = service.begin_enrolment(db, user, body.password)
-    return {"secret": secret, "otpauth_uri": uri}
+    return {"secret": secret, "otpauth_uri": uri, "qr_rows": qr_rows(uri)}
 
 
 @router.post("/me/mfa/enable", response_model=schemas.RecoveryCodesResponse)

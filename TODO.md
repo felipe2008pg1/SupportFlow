@@ -8,7 +8,8 @@
 ## P1 — next development task
 - [x] UI translated to English (session 3, D20). Re-check all screens in a browser for leftover Portuguese or layout overflow (English strings have different lengths).
 - [ ] Browser test of forced-enrolment + MFA screens (never run in a real browser).
-- [ ] MFA polish: render QR code (needs a CSP-safe, dependency-free generator), encryption-key rotation (MultiFernet), e2e browser test of the MFA screens.
+- [x] MFA QR code (session 3): server-side matrix (`core/qr.py`, segno) drawn client-side as inline SVG (`frontend/js/qr.js`), CSP unchanged.
+- [ ] MFA polish: encryption-key rotation (MultiFernet).
 
 ## P2 — backlog
 - [x] `.gitattributes` (`* text=auto eol=lf`) and `*.db` in `.gitignore` (session 3).

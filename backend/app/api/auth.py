@@ -13,6 +13,7 @@ from app.core.tokens import (
     decode_enrollment_token,
     decode_mfa_token,
 )
+from app.core.qr import qr_rows
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.auth import (
@@ -239,7 +240,7 @@ def enrollment_setup(
     _no_store(response)
     user = _enrollment_user(db, request, body.enrollment_token)
     secret, uri = mfa_service.begin_enrolment(db, user, None, password_verified=True)
-    return {"secret": secret, "otpauth_uri": uri}
+    return {"secret": secret, "otpauth_uri": uri, "qr_rows": qr_rows(uri)}
 
 
 @router.post("/mfa-enrollment/enable", response_model=EnrollmentResult)

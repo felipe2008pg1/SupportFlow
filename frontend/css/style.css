@@ -66,3 +66,4 @@ summary { cursor: pointer; font-weight: 600; }
 .chart { display: flex; align-items: flex-end; gap: 2px; height: 140px; } .col { flex: 1; height: 100%; display: flex; align-items: flex-end; } .col-fill { width: 100%; background: var(--primary); min-height: 1px; border-radius: 2px 2px 0 0; }
 .recovery-codes { list-style: none; padding: 0; columns: 2; font-family: ui-monospace, monospace; }
 .secret { font-family: ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }
+.qr { display: block; width: 220px; max-width: 100%; height: auto; margin: 0.75rem 0; }

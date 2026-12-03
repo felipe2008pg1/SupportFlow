@@ -16,6 +16,7 @@ class MfaSetupRequest(_Strict):
 class MfaSetupResponse(BaseModel):
     secret: str
     otpauth_uri: str
+    qr_rows: list[str]  # QR matrix, rows of '1'/'0' (see core/qr.py)
 
 
 class MfaConfirmRequest(_Strict):
