@@ -98,3 +98,4 @@ MFA is optional, not enforced for staff (see `TODO.md` P1). No QR code (manual k
 - Incident: `backend/dev.db` (SQLite dev DB with a test admin) was committed in `6467acd` by `git add -A` and published; untracked in `f220d98`. It remains in history (test data only).
 - MFA QR code: `segno==1.6.6`, `core/qr.py`, `qr_rows` in both setup responses, `frontend/js/qr.js`. Verified end to end with a real decoder (zxing). 154 tests; ruff, bandit, pip-audit clean.
 - Dependabot bumps (alembic 1.20.1, pydantic 2.14.4, sqlalchemy 2.1.9) tested together: suite + PG migrations OK.
+- Tests now run on PostgreSQL in CI: `conftest.py` builds the engine from `TEST_DATABASE_URL` (SQLite in-memory when unset; DB name must contain "test"; schema dropped/recreated per test). 154 tests pass on SQLite and on PostgreSQL 16. Conftest also forces `ENVIRONMENT=development` and `MFA_REQUIRED_FOR_STAFF=false` so local shell variables cannot change test behaviour.

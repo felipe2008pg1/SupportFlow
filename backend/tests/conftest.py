@@ -16,6 +16,7 @@ os.environ["MFA_REQUIRED_FOR_STAFF"] = "false"
 
 import pytest  # noqa: E402
 from sqlalchemy import create_engine  # noqa: E402
+from sqlalchemy.engine import make_url  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 
 from app.db.base import Base  # noqa: E402
@@ -25,35 +26,57 @@ from app.models.ticket import Ticket, TicketComment, TicketEvent  # noqa: E402,F
 from app.models.user import User  # noqa: E402,F401
 
 
+def _make_engine():
+    """In-memory SQLite by default; a real PostgreSQL when TEST_DATABASE_URL is set (CI).
+
+    The PostgreSQL schema is dropped and recreated around every test, so the target
+    database name must contain "test" to make wiping a real database impossible.
+    """
+    from sqlalchemy.pool import StaticPool
+
+    url = os.environ.get("TEST_DATABASE_URL", "")
+    if not url:
+        return create_engine(
+            "sqlite://",
+            future=True,
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+    if "test" not in (make_url(url).database or ""):
+        pytest.exit("TEST_DATABASE_URL must point to a database whose name contains 'test'", 2)
+    return create_engine(url, future=True)
+
+
 @pytest.fixture()
-def db_session():
-    engine = create_engine("sqlite:///:memory:", future=True)
+def test_engine():
+    engine = _make_engine()
+    Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
-    TestingSessionLocal = sessionmaker(bind=engine, future=True)
-    session = TestingSessionLocal()
+    try:
+        yield engine
+    finally:
+        Base.metadata.drop_all(engine)
+        engine.dispose()
+
+
+@pytest.fixture()
+def db_session(test_engine):
+    session = sessionmaker(bind=test_engine, future=True)()
     try:
         yield session
     finally:
         session.close()
-        engine.dispose()
+
 
 @pytest.fixture()
-def client():
+def client(test_engine):
     from fastapi.testclient import TestClient
-    from sqlalchemy.pool import StaticPool
 
     from app.core import ratelimit
     from app.db.session import get_db
     from app.main import app
 
-    engine = create_engine(
-        "sqlite://",
-        future=True,
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    Base.metadata.create_all(engine)
-    Session = sessionmaker(bind=engine, future=True)
+    Session = sessionmaker(bind=test_engine, future=True)
 
     def override_get_db():
         db = Session()
@@ -71,4 +94,3 @@ def client():
         c.session_factory = Session
         yield c
     app.dependency_overrides.clear()
-    engine.dispose()
