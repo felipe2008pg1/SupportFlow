@@ -5,6 +5,7 @@ import sys
 from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy import select
 
+from app.core import crypto
 from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.models.user import Role, User
@@ -53,6 +54,27 @@ def reset_mfa(email: str) -> int:
     return 0
 
 
+def rotate_mfa_keys() -> int:
+    """Re-encrypt every stored TOTP secret with the primary MFA_ENCRYPTION_KEY.
+
+    Run after moving the old key to MFA_ENCRYPTION_KEYS_PREVIOUS. Exit code 1 means some
+    secrets could not be decrypted: keep the previous keys until that is resolved.
+    """
+    rotated = failed = 0
+    with SessionLocal() as db:
+        users = db.scalars(select(User).where(User.mfa_secret_enc.is_not(None)).with_for_update()).all()
+        for user in users:
+            try:
+                user.mfa_secret_enc = crypto.rotate(user.mfa_secret_enc)
+                rotated += 1
+            except crypto.DecryptionError:
+                failed += 1
+                print(f"Cannot decrypt the MFA secret of user {user.id}.", file=sys.stderr)
+        db.commit()
+    print(f"Re-encrypted {rotated} MFA secret(s); {failed} failed.")
+    return 1 if failed else 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -60,9 +82,12 @@ def main() -> int:
     p.add_argument("email")
     r = sub.add_parser("reset-mfa", help="Disable MFA for a user and revoke their sessions")
     r.add_argument("email")
+    sub.add_parser("rotate-mfa-keys", help="Re-encrypt MFA secrets with the primary MFA_ENCRYPTION_KEY")
     args = parser.parse_args()
     if args.command == "reset-mfa":
         return reset_mfa(args.email)
+    if args.command == "rotate-mfa-keys":
+        return rotate_mfa_keys()
     return create_admin(args.email)
 
 

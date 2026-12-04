@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     # Optional outside production: when empty, a key is derived from SECRET_KEY (HKDF).
     # Required in production so rotating SECRET_KEY cannot lock users out of MFA.
     mfa_encryption_key: str = Field(default="")
+    # Retired keys (comma-separated), used only to DECRYPT while rotating MFA_ENCRYPTION_KEY.
+    # Procedure: `python -m app.cli rotate-mfa-keys`, then empty this variable.
+    mfa_encryption_keys_previous: str = Field(default="")
     # Technicians/admins must have MFA. None (default) = enforced in production only,
     # so local development keeps working without an authenticator app.
     mfa_required_for_staff: bool | None = Field(default=None)
@@ -89,24 +92,32 @@ class Settings(BaseSettings):
             raise ValueError("SECRET_KEY must be replaced with a generated random value")
         return v
 
-    @field_validator("mfa_encryption_key")
+    @field_validator("mfa_encryption_key", "mfa_encryption_keys_previous")
     @classmethod
-    def mfa_key_is_valid_fernet_key(cls, v: str) -> str:
+    def mfa_keys_are_valid_fernet_keys(cls, v: str, info: ValidationInfo) -> str:
         if not v:
             return v
         from cryptography.fernet import Fernet
 
-        try:
-            Fernet(v.encode())
-        except (ValueError, TypeError) as exc:
-            raise ValueError("MFA_ENCRYPTION_KEY must be a valid Fernet key") from exc
+        keys = [k.strip() for k in v.split(",") if k.strip()] if info.field_name.endswith("previous") else [v]
+        for key in keys:
+            try:
+                Fernet(key.encode())
+            except (ValueError, TypeError) as exc:
+                raise ValueError(f"{info.field_name.upper()} must contain valid Fernet keys") from exc
         return v
 
     @model_validator(mode="after")
     def mfa_key_required_in_production(self) -> "Settings":
         if self.environment == "production" and not self.mfa_encryption_key:
             raise ValueError("MFA_ENCRYPTION_KEY is required when ENVIRONMENT=production")
+        if self.mfa_encryption_keys_previous and not self.mfa_encryption_key:
+            raise ValueError("MFA_ENCRYPTION_KEYS_PREVIOUS requires MFA_ENCRYPTION_KEY")
         return self
+
+    @property
+    def mfa_previous_keys(self) -> tuple[str, ...]:
+        return tuple(k.strip() for k in self.mfa_encryption_keys_previous.split(",") if k.strip())
 
     @property
     def staff_mfa_enforced(self) -> bool:

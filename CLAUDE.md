@@ -14,12 +14,13 @@ SupportFlow: role-based IT help desk / ITSM (tickets, SLA, users, analytics). Pe
 
 ## Commands (run from `backend/`)
 ```
-pytest -q                      # 154 tests; set TEST_DATABASE_URL=postgresql+psycopg://...@host/<name containing "test"> to run them on PostgreSQL, SQLite in-memory; env defaults set in tests/conftest.py
+pytest -q                      # 159 tests; set TEST_DATABASE_URL=postgresql+psycopg://...@host/<name containing "test"> to run them on PostgreSQL, SQLite in-memory; env defaults set in tests/conftest.py
 ruff check .                   # must pass (E501 ignored)
 bandit -q -r app -ll ; pip-audit -r requirements.txt
 alembic upgrade head           # PostgreSQL only (migrations use PG types/functions)
 python -m app.cli create-admin you@x.com   # password via prompt; there is NO public registration
 python -m app.cli reset-mfa you@x.com      # last-resort MFA removal
+python -m app.cli rotate-mfa-keys          # re-encrypt MFA secrets after rotating MFA_ENCRYPTION_KEY
 uvicorn app.main:app --reload --port 8000
 # SQLite dev without Docker: run `python dev_init.py` (creates tables) with env vars
 # DATABASE_URL=sqlite:///./dev.db, SECRET_KEY (32+ chars), ALLOWED_ORIGINS=http://localhost:8080

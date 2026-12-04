@@ -57,7 +57,7 @@ First response / resolution: critical 15m/4h, high 1h/8h, medium 4h/24h, low 8h/
 Hash router in `js/main.js` (`#/login`, `#/tickets`, `#/tickets/new`, `#/tickets/<uuid>`, `#/analytics`, `#/users`, `#/account`). `js/api.js`: `API_BASE_URL` hard-coded `http://localhost:8000`, token in memory, single-flight refresh on 401, `credentials: "include"`. UI permission checks are hints only; the server enforces. nginx CSP: `default-src 'self'; connect-src 'self' http://localhost:8000; form-action 'self'; frame-ancestors 'none'` (hard-coded origin).
 
 ## Config (`backend/.env`, see `.env.example`)
-ENVIRONMENT, DEBUG, ALLOWED_ORIGINS, ALLOWED_HOSTS(default localhost,127.0.0.1), DATABASE_URL, SECRET_KEY(≥32, placeholders rejected), ACCESS_TOKEN_EXPIRE_MINUTES(1–60), REFRESH_TOKEN_EXPIRE_DAYS(1–30), MFA_ENCRYPTION_KEY (Fernet; required in production), MFA_ISSUER, MFA_REQUIRED_FOR_STAFF, POSTGRES_USER/PASSWORD/DB (compose only).
+ENVIRONMENT, DEBUG, ALLOWED_ORIGINS, ALLOWED_HOSTS(default localhost,127.0.0.1), DATABASE_URL, SECRET_KEY(≥32, placeholders rejected), ACCESS_TOKEN_EXPIRE_MINUTES(1–60), REFRESH_TOKEN_EXPIRE_DAYS(1–30), MFA_ENCRYPTION_KEY (Fernet; required in production), MFA_ENCRYPTION_KEYS_PREVIOUS (rotation, decrypt-only), MFA_ISSUER, MFA_REQUIRED_FOR_STAFF, POSTGRES_USER/PASSWORD/DB (compose only).
 
 ## Testing/CI
 pytest on SQLite only. PostgreSQL paths (migrations 0001–0004 incl. backfill, analytics `extract(epoch…)`, `date()`, FOR UPDATE) were verified **manually** once, not in CI. Frontend e2e (jsdom + real API) was run ad hoc in the assistant sandbox and is **not in the repo**. CI: ruff, bandit, pip-audit, pytest, frontend syntax + unsafe-DOM-sink grep.

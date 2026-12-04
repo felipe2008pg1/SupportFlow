@@ -9,7 +9,7 @@
 - [x] UI translated to English (session 3, D20). Re-check all screens in a browser for leftover Portuguese or layout overflow (English strings have different lengths).
 - [ ] Browser test of forced-enrolment + MFA screens (never run in a real browser).
 - [x] MFA QR code (session 3): server-side matrix (`core/qr.py`, segno) drawn client-side as inline SVG (`frontend/js/qr.js`), CSP unchanged.
-- [ ] MFA polish: encryption-key rotation (MultiFernet).
+- [x] MFA key rotation via MultiFernet (session 3, D21): `MFA_ENCRYPTION_KEYS_PREVIOUS` + `python -m app.cli rotate-mfa-keys`.
 
 ## P2 — backlog
 - [x] `.gitattributes` (`* text=auto eol=lf`) and `*.db` in `.gitignore` (session 3).
