@@ -35,7 +35,7 @@ Method: manual code review, static analysis (`bandit`), dependency auditing (`pi
 2. **In-memory rate limiting:** applies to a single process and resets on restart. Multiple replicas require shared storage (e.g., Redis).
 3. **Client IP behind a proxy:** without `--proxy-headers`/`--forwarded-allow-ips` configured, IP-based rate limiting would see the proxy's IP address.
 4. **MFA (TOTP) is mandatory for technicians/admins in production** (`MFA_REQUIRED_FOR_STAFF`); first-time enrolment is protected only by the password (D19), and there is no "forgot password" flow (password resets are performed by an admin).
-5. **Password changes do not invalidate the current access token** (valid for up to 15 minutes); account deactivation and role changes take effect immediately.
+5. **Logout does not invalidate the current access token** (valid for up to 15 minutes). Password changes/resets, MFA removal, role changes and deactivation revoke access tokens immediately (token versioning, D22).
 6. **Two browser tabs refreshing the session simultaneously** may trigger reuse detection and log the user out (a side effect of the security mechanism).
 7. **Database uses a single user** that owns the schema. A separate user for migrations and a lower-privilege user for the application are recommended.
 8. **Secrets stored in a `.env` file:** use a secrets manager in production.

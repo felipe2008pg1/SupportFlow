@@ -4,7 +4,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from app.core.tokens import TokenError, decode_access_token
+from app.core.tokens import TokenError, decode_access_claims
 from app.db.session import get_db
 from app.models.user import Role, User
 
@@ -26,11 +26,11 @@ def get_current_user(
     if creds is None:
         raise _unauthorized()
     try:
-        user_id = decode_access_token(creds.credentials)
+        user_id, token_version = decode_access_claims(creds.credentials)
     except TokenError:
         raise _unauthorized() from None
     user = db.get(User, user_id)
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or user.token_version != token_version:
         raise _unauthorized()
     return user
 

@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Enum, String
+from sqlalchemy import BigInteger, Boolean, DateTime, Enum, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from app.db.base import Base
@@ -39,6 +39,10 @@ class User(Base):
         server_default=Role.REQUESTER.value,
     )
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Embedded in access tokens (`tv`); bumping it revokes every access token at once.
+    token_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
     # MFA (TOTP). The secret is Fernet-encrypted; while mfa_enabled is False a
     # stored secret is a pending enrolment that has not been confirmed yet.
     mfa_enabled: Mapped[bool] = mapped_column(

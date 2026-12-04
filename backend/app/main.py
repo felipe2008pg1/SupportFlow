@@ -1,18 +1,20 @@
-import logging
-
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import analytics, auth, mfa, tickets, users
+from app.api import analytics, auth, mfa, system, tickets, users
 from app.core.config import get_settings
-from app.core.middleware import BodySizeLimitMiddleware, SecurityHeadersMiddleware
+from app.core.logging_config import configure_logging
+from app.core.middleware import (
+    BodySizeLimitMiddleware,
+    RequestIdMiddleware,
+    SecurityHeadersMiddleware,
+)
 from app.services.errors import ServiceError
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-
 settings = get_settings()
+configure_logging(settings.log_level, settings.effective_log_format)
 
 # Docs are exposed only outside production to reduce reconnaissance surface
 # (endpoint enumeration, schema disclosure) for unauthenticated actors.
@@ -42,12 +44,15 @@ app.add_middleware(
 # before any other processing happens.
 app.add_middleware(BodySizeLimitMiddleware, max_bytes=1_048_576)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.trusted_hosts)
+# Outermost: even rejected requests (bad Host, oversized body) get an ID in logs and headers.
+app.add_middleware(RequestIdMiddleware)
 
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(mfa.router)
 app.include_router(tickets.router)
 app.include_router(analytics.router)
+app.include_router(system.router)
 
 
 @app.exception_handler(ServiceError)

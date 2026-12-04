@@ -1,6 +1,12 @@
+import re
+import uuid
+
+from starlette.datastructures import MutableHeaders
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
+
+from app.core.logging_config import request_id_var
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
@@ -38,6 +44,38 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         # API responses carry private data: never let browsers/proxies store them.
         response.headers.setdefault("Cache-Control", "no-store")
         return response
+
+
+_REQUEST_ID_RE = re.compile(r"[A-Za-z0-9._-]{8,64}")
+
+
+class RequestIdMiddleware:
+    """Tags every request with an ID (accepts a well-formed inbound X-Request-ID from a proxy,
+    otherwise generates one), exposes it to the logs and echoes it in the response header.
+
+    Pure ASGI (not BaseHTTPMiddleware) so the contextvar reaches sync endpoints and their logs.
+    """
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        inbound = dict(scope["headers"]).get(b"x-request-id", b"").decode("latin-1")
+        request_id = inbound if _REQUEST_ID_RE.fullmatch(inbound) else uuid.uuid4().hex
+        token = request_id_var.set(request_id)
+
+        async def send_with_id(message) -> None:
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message)["X-Request-ID"] = request_id
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_with_id)
+        finally:
+            request_id_var.reset(token)
 
 
 class BodySizeLimitMiddleware:

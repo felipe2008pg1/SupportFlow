@@ -1,5 +1,5 @@
 from functools import lru_cache
-from typing import List
+from typing import List, Literal
 
 from pydantic import Field, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     # Technicians/admins must have MFA. None (default) = enforced in production only,
     # so local development keeps working without an authenticator app.
     mfa_required_for_staff: bool | None = Field(default=None)
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    # None (default) = JSON lines in production, readable text otherwise.
+    log_format: Literal["text", "json"] | None = Field(default=None)
     # Label shown in authenticator apps.
     mfa_issuer: str = Field(default="SupportFlow", min_length=1, max_length=64, pattern=r"^[A-Za-z0-9 ._-]+$")
 
@@ -118,6 +121,10 @@ class Settings(BaseSettings):
     @property
     def mfa_previous_keys(self) -> tuple[str, ...]:
         return tuple(k.strip() for k in self.mfa_encryption_keys_previous.split(",") if k.strip())
+
+    @property
+    def effective_log_format(self) -> str:
+        return self.log_format or ("json" if self.environment == "production" else "text")
 
     @property
     def staff_mfa_enforced(self) -> bool:

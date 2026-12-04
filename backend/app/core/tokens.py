@@ -20,7 +20,9 @@ class TokenError(Exception):
     """Raised for any invalid, expired or malformed token. Never carries details."""
 
 
-def _encode(user_id: uuid.UUID, typ: str, lifetime: timedelta) -> tuple[str, int]:
+def _encode(
+    user_id: uuid.UUID, typ: str, lifetime: timedelta, extra: dict | None = None
+) -> tuple[str, int]:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),
@@ -29,14 +31,17 @@ def _encode(user_id: uuid.UUID, typ: str, lifetime: timedelta) -> tuple[str, int
         "exp": now + lifetime,
         "jti": uuid.uuid4().hex,
         "typ": typ,
+        **(extra or {}),
     }
     token = jwt.encode(payload, get_settings().secret_key, algorithm=ALGORITHM)
     return token, int(lifetime.total_seconds())
 
 
-def create_access_token(user_id: uuid.UUID) -> tuple[str, int]:
+def create_access_token(user_id: uuid.UUID, token_version: int = 0) -> tuple[str, int]:
+    """`tv` must equal users.token_version at verification time, so bumping the column
+    invalidates every access token issued before (password change/reset, MFA reset, ...)."""
     lifetime = timedelta(minutes=get_settings().access_token_expire_minutes)
-    return _encode(user_id, TOKEN_TYPE_ACCESS, lifetime)
+    return _encode(user_id, TOKEN_TYPE_ACCESS, lifetime, {"tv": token_version})
 
 
 def create_mfa_token(user_id: uuid.UUID) -> tuple[str, int]:
@@ -57,11 +62,28 @@ def decode_access_token(token: str) -> uuid.UUID:
     return _decode(token, TOKEN_TYPE_ACCESS)
 
 
+def decode_access_claims(token: str) -> tuple[uuid.UUID, int]:
+    """Return (user id, token version). Tokens issued before versioning count as version 0."""
+    claims = _claims(token, TOKEN_TYPE_ACCESS)
+    try:
+        return uuid.UUID(claims["sub"]), int(claims.get("tv", 0))
+    except (ValueError, KeyError, TypeError) as exc:
+        raise TokenError from exc
+
+
 def decode_mfa_token(token: str) -> uuid.UUID:
     return _decode(token, TOKEN_TYPE_MFA)
 
 
 def _decode(token: str, expected_type: str) -> uuid.UUID:
+    claims = _claims(token, expected_type)
+    try:
+        return uuid.UUID(claims["sub"])
+    except (ValueError, KeyError) as exc:
+        raise TokenError from exc
+
+
+def _claims(token: str, expected_type: str) -> dict:
     try:
         claims = jwt.decode(
             token,
@@ -72,7 +94,7 @@ def _decode(token: str, expected_type: str) -> uuid.UUID:
         )
         if claims.get("typ") != expected_type:
             raise TokenError
-        return uuid.UUID(claims["sub"])
+        return claims
     except (jwt.PyJWTError, ValueError, KeyError) as exc:
         raise TokenError from exc
 

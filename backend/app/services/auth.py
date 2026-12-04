@@ -82,7 +82,7 @@ def _new_refresh(db: Session, user_id: uuid.UUID, family_id: uuid.UUID) -> str:
 def start_session(db: Session, user: User) -> tuple[str, int, str]:
     refresh = _new_refresh(db, user.id, uuid.uuid4())
     db.commit()
-    access, expires_in = create_access_token(user.id)
+    access, expires_in = create_access_token(user.id, user.token_version)
     return access, expires_in, refresh
 
 
@@ -128,12 +128,15 @@ def rotate_session(db: Session, raw_refresh: str) -> tuple[str, int, str]:
     row.revoked_at = _now()
     new_raw = _new_refresh(db, user.id, row.family_id)
     db.commit()
-    access, expires_in = create_access_token(user.id)
+    access, expires_in = create_access_token(user.id, user.token_version)
     return access, expires_in, new_raw
 
 
 def revoke_all_sessions(db: Session, user_id: uuid.UUID) -> None:
-    """Invalidate every refresh token of a user (does not commit)."""
+    """Invalidate every refresh token AND access token of a user (does not commit)."""
+    db.execute(
+        update(User).where(User.id == user_id).values(token_version=User.token_version + 1)
+    )
     db.execute(
         update(RefreshToken)
         .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
