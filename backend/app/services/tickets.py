@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from sqlalchemy import ColumnElement, and_, func, or_, select, true
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.logging_config import log_safe
 from app.core.sla import aware, due_dates
 from app.models.ticket import (
     Ticket,
@@ -220,7 +221,10 @@ def change_status(db: Session, user: User, ticket_id: uuid.UUID, new: TicketStat
     ticket.updated_at = _now()
     _event(db, ticket, user, "status_changed", old.value, new.value)
     db.commit()
-    audit.info("ticket_status ticket_id=%s %s->%s user_id=%s", ticket.id, old.value, new.value, user.id)
+    audit.info(
+        "ticket_status ticket_id=%s %s->%s user_id=%s",
+        ticket.id, log_safe(old.value), log_safe(new.value), user.id,
+    )
     return _load(db, user, ticket.id)
 
 

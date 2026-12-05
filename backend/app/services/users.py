@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import ratelimit
+from app.core.logging_config import log_safe
 from app.core.security import hash_password, verify_password
 from app.models.ticket import Ticket, TicketEvent, TicketStatus
 from app.models.user import Role, User
@@ -34,7 +35,7 @@ def create_user(db: Session, actor: User, email: str, password: str, role: Role)
     except IntegrityError:  # lost a race with a concurrent create
         db.rollback()
         raise Conflict("Email already registered") from None
-    audit.info("user_created user_id=%s role=%s actor_id=%s", user.id, role.value, actor.id)
+    audit.info("user_created user_id=%s role=%s actor_id=%s", user.id, log_safe(role.value), actor.id)
     return user
 
 
@@ -136,7 +137,8 @@ def update_user(
     db.commit()
     audit.info(
         "user_updated user_id=%s role=%s->%s active=%s->%s actor_id=%s",
-        target.id, old_role.value, new_role.value, old_active, new_active, actor.id,
+        target.id, log_safe(old_role.value), log_safe(new_role.value),
+        log_safe(old_active), log_safe(new_active), actor.id,
     )
     return target
 

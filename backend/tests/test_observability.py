@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from app.core.logging_config import JsonFormatter, RequestIdFilter, request_id_var
+from app.core.logging_config import JsonFormatter, RequestIdFilter, log_safe, request_id_var
 from app.db.session import get_db
 
 
@@ -79,3 +79,11 @@ def test_readiness_reports_unavailable_without_details(client):
     r = client.get("/health/ready")
     assert r.status_code == 503 and r.json() == {"status": "unavailable"}
     assert "secret" not in r.text and "db.internal" not in r.text
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [("plain", "plain"), ("a\nb", "a b"), ("a\r\nb", "a  b"), ("x\ry", "x y"), (True, "True"), (42, "42")],
+)
+def test_log_safe_neutralises_line_breaks(raw, expected):
+    assert log_safe(raw) == expected

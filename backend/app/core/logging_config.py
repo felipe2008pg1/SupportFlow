@@ -9,6 +9,15 @@ import sys
 request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
 
 
+def log_safe(value: object) -> str:
+    """Neutralise CR/LF before a value enters a log message (CWE-117 log injection).
+
+    Use it for every value that originates from a request, even validated enums, so the
+    text log format cannot be forged with fake lines.
+    """
+    return str(value).replace("\r", " ").replace("\n", " ")
+
+
 class RequestIdFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         record.request_id = request_id_var.get()
