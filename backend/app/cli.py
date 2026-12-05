@@ -11,8 +11,9 @@ from app.db.session import SessionLocal
 from app.models.user import Role, User
 from app.services import mfa as mfa_service
 
-MIN_PASSWORD = 12
-MAX_PASSWORD = 128
+# Length limits (kept in sync with schemas.user.Password).
+MIN_LENGTH = 12
+MAX_LENGTH = 128
 
 
 def create_admin(email: str) -> int:
@@ -26,8 +27,8 @@ def create_admin(email: str) -> int:
     if getpass.getpass("Confirm password: ") != password:
         print("Passwords do not match.", file=sys.stderr)
         return 2
-    if not MIN_PASSWORD <= len(password) <= MAX_PASSWORD:
-        print(f"Password must be {MIN_PASSWORD}-{MAX_PASSWORD} characters.", file=sys.stderr)
+    if not MIN_LENGTH <= len(password) <= MAX_LENGTH:
+        print(f"Password must be {MIN_LENGTH}-{MAX_LENGTH} characters.", file=sys.stderr)
         return 2
 
     with SessionLocal() as db:
