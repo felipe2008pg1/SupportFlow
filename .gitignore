@@ -25,3 +25,7 @@ backend/supportflow.db
 backend/supportflow.db
 *.db
 *.db-journal
+e2e/node_modules/
+e2e/.seed.json
+e2e/test-results/
+e2e/playwright-report/

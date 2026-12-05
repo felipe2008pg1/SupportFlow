@@ -31,3 +31,4 @@ In-memory rate limit · first-login enrolment is password-only (see D19) · no e
 ## Done (see CHANGELOG_AI.md)
 Docker/Alembic · roles · JWT auth w/ refresh rotation · tickets · user management · SLA · analytics · frontend (login, tickets, detail, users, account, analytics) · TOTP MFA (enforced for staff in production; session 2) · hardening (Host allow-list, body limit, no-store, CORS PATCH, CSP form-action) · CI + Dependabot · SECURITY.md.
 - [x] Request ID + JSON logs + `/health/ready`; access-token versioning (D22/D23); CodeQL workflow; Actions pinned by SHA (session 3).
+- [x] Playwright browser tests in CI (D24, session 3): auth, MFA enrolment/second factor/recovery codes, ticket lifecycle, admin user management.

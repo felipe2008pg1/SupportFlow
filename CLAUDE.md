@@ -21,6 +21,8 @@ alembic upgrade head           # PostgreSQL only (migrations use PG types/functi
 python -m app.cli create-admin you@x.com   # password via prompt; there is NO public registration
 python -m app.cli reset-mfa you@x.com      # last-resort MFA removal
 python -m app.cli rotate-mfa-keys          # re-encrypt MFA secrets after rotating MFA_ENCRYPTION_KEY
+# Browser tests (Playwright + real Chromium, own throw-away SQLite DB; backend venv active, Node 20+):
+#   cd e2e; npm ci; npx playwright install chromium; npx playwright test
 # Probes: GET /health (liveness), GET /health/ready (DB check). Every response has X-Request-ID.
 uvicorn app.main:app --reload --port 8000
 # SQLite dev without Docker: run `python dev_init.py` (creates tables) with env vars
