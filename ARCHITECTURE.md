@@ -61,3 +61,4 @@ ENVIRONMENT, DEBUG, ALLOWED_ORIGINS, ALLOWED_HOSTS(default localhost,127.0.0.1),
 
 ## Testing/CI
 pytest on SQLite only. PostgreSQL paths (migrations 0001–0004 incl. backfill, analytics `extract(epoch…)`, `date()`, FOR UPDATE) were verified **manually** once, not in CI. Frontend e2e (jsdom + real API) was run ad hoc in the assistant sandbox and is **not in the repo**. CI: ruff, bandit, pip-audit, pytest, frontend syntax + unsafe-DOM-sink grep.
+- Tickets list query params: `status, priority, assigned_to_me, unassigned, assignee_id, overdue, q (≤100), created_from, created_to (YYYY-MM-DD), sort (created_at|updated_at|priority), order (asc|desc), limit, offset`. `GET /tickets/export.csv` (staff) takes the same filters.

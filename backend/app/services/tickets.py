@@ -1,8 +1,10 @@
 import logging
 import uuid
-from datetime import datetime, timezone
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta, timezone
+from typing import Literal
 
-from sqlalchemy import ColumnElement, and_, func, or_, select, true
+from sqlalchemy import ColumnElement, and_, case, func, or_, select, true
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.logging_config import log_safe
@@ -142,27 +144,85 @@ def create_ticket(
     return _load(db, user, ticket.id)
 
 
-def list_tickets(
-    db: Session,
-    user: User,
-    *,
-    status: TicketStatus | None,
-    priority: TicketPriority | None,
-    assigned_to_me: bool,
-    overdue: bool = False,
-    limit: int,
-    offset: int,
-) -> tuple[list[Ticket], int]:
-    limit = max(1, min(limit, MAX_PAGE_SIZE))
-    offset = max(0, offset)
-    conditions = [_visible(user)]
-    if status is not None:
-        conditions.append(Ticket.status == status)
-    if priority is not None:
-        conditions.append(Ticket.priority == priority)
-    if assigned_to_me:
+SortField = Literal["created_at", "updated_at", "priority"]
+SortOrder = Literal["asc", "desc"]
+EXPORT_MAX_ROWS = 5000
+
+_PRIORITY_RANK = case(
+    {
+        TicketPriority.LOW: 1,
+        TicketPriority.MEDIUM: 2,
+        TicketPriority.HIGH: 3,
+        TicketPriority.CRITICAL: 4,
+    },
+    value=Ticket.priority,
+)
+_SORT_COLUMNS = {
+    "created_at": Ticket.created_at,
+    "updated_at": Ticket.updated_at,
+    "priority": _PRIORITY_RANK,
+}
+
+
+@dataclass(frozen=True)
+class TicketFilter:
+    """Validated list/search/export criteria. Everything here is optional."""
+
+    status: TicketStatus | None = None
+    priority: TicketPriority | None = None
+    assigned_to_me: bool = False
+    overdue: bool = False
+    q: str | None = None
+    assignee_id: uuid.UUID | None = None
+    unassigned: bool = False
+    created_from: date | None = None
+    created_to: date | None = None
+    sort: SortField = "created_at"
+    order: SortOrder = "desc"
+
+    def validate(self) -> None:
+        if self.assignee_id is not None and self.unassigned:
+            raise Invalid("Use either assignee_id or unassigned, not both")
+        if self.assigned_to_me and self.unassigned:
+            raise Invalid("assigned_to_me and unassigned cannot be combined")
+        if self.created_from and self.created_to and self.created_from > self.created_to:
+            raise Invalid("created_from must not be after created_to")
+
+
+def _escape_like(term: str) -> str:
+    """Make `%`, `_` and the escape character itself literal inside a LIKE pattern."""
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _day_start(day: date) -> datetime:
+    return datetime.combine(day, time.min, tzinfo=timezone.utc)
+
+
+def _conditions(user: User, flt: TicketFilter) -> list[ColumnElement[bool]]:
+    flt.validate()
+    conditions = [_visible(user)]  # row-level access first: every filter only narrows it
+    if flt.status is not None:
+        conditions.append(Ticket.status == flt.status)
+    if flt.priority is not None:
+        conditions.append(Ticket.priority == flt.priority)
+    if flt.assigned_to_me:
         conditions.append(Ticket.assignee_id == user.id)
-    if overdue:
+    if flt.assignee_id is not None:
+        conditions.append(Ticket.assignee_id == flt.assignee_id)
+    if flt.unassigned:
+        conditions.append(Ticket.assignee_id.is_(None))
+    term = (flt.q or "").strip()
+    if term:
+        # Title and description only: comments (internal notes!) are never searched.
+        pattern = f"%{_escape_like(term)}%"
+        conditions.append(
+            or_(Ticket.title.ilike(pattern, escape="\\"), Ticket.description.ilike(pattern, escape="\\"))
+        )
+    if flt.created_from:
+        conditions.append(Ticket.created_at >= _day_start(flt.created_from))
+    if flt.created_to:
+        conditions.append(Ticket.created_at < _day_start(flt.created_to + timedelta(days=1)))
+    if flt.overdue:
         now = _now()
         conditions.append(
             and_(
@@ -174,18 +234,46 @@ def list_tickets(
                 ),
             )
         )
+    return conditions
 
+
+def _ordering(flt: TicketFilter) -> list:
+    primary = _SORT_COLUMNS[flt.sort]
+    primary = primary.asc() if flt.order == "asc" else primary.desc()
+    # Deterministic tie-breakers keep pagination stable.
+    return [primary, Ticket.created_at.desc(), Ticket.id]
+
+
+def list_tickets(
+    db: Session, user: User, flt: TicketFilter, *, limit: int, offset: int
+) -> tuple[list[Ticket], int]:
+    limit = max(1, min(limit, MAX_PAGE_SIZE))
+    offset = max(0, offset)
+    conditions = _conditions(user, flt)
     total = db.scalar(select(func.count()).select_from(Ticket).where(*conditions)) or 0
     rows = db.scalars(
         select(Ticket)
         .where(*conditions)
         .options(selectinload(Ticket.requester), selectinload(Ticket.assignee))
-        .order_by(Ticket.created_at.desc(), Ticket.id)
+        .order_by(*_ordering(flt))
         .limit(limit)
         .offset(offset)
     ).all()
     return list(rows), total
 
+
+def export_tickets(db: Session, user: User, flt: TicketFilter) -> tuple[list[Ticket], int]:
+    """Same rules as the list, capped at EXPORT_MAX_ROWS. Returns (rows, total matching)."""
+    conditions = _conditions(user, flt)
+    total = db.scalar(select(func.count()).select_from(Ticket).where(*conditions)) or 0
+    rows = db.scalars(
+        select(Ticket)
+        .where(*conditions)
+        .options(selectinload(Ticket.requester), selectinload(Ticket.assignee))
+        .order_by(*_ordering(flt))
+        .limit(EXPORT_MAX_ROWS)
+    ).all()
+    return list(rows), total
 
 def get_ticket(db: Session, user: User, ticket_id: uuid.UUID) -> Ticket:
     return _load(db, user, ticket_id)

@@ -87,6 +87,31 @@ export async function request(path, opts = {}) {
   return parse(res);
 }
 
+// Fetches a file with the in-memory token (a plain link could not send it) and offers it
+// as a download. Resolves to { total, truncated } read from the response headers.
+export async function download(path, opts = {}) {
+  let res = await send(path, opts);
+  if (res.status === 401) {
+    if (await refreshSession()) res = await send(path, opts);
+    else onSessionExpired();
+  }
+  if (!res.ok) await parse(res); // throws ApiError with the server's message
+  const blob = await res.blob();
+  const filename = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "")?.[1] || "download.csv";
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return {
+    total: Number(res.headers.get("X-Total-Count")),
+    truncated: res.headers.get("X-Export-Truncated") === "true",
+  };
+}
+
 // Resolves to { user }, { mfaToken } (second factor needed) or { enrollmentToken } (staff must enrol MFA first).
 export async function login(email, password) {
   const res = await send("/auth/login", { method: "POST", json: { email, password }, auth: false });

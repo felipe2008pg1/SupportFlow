@@ -38,6 +38,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["Content-Type", "Authorization"],
+    # Without this the browser hides these headers from fetch() on cross-origin responses.
+    expose_headers=["Content-Disposition", "X-Total-Count", "X-Export-Truncated"],
 )
 
 # Added last = outermost: bad Host headers and oversized bodies are rejected
