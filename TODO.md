@@ -19,7 +19,8 @@
 - [x] CI `postgres` job: migrations up, last migration reversible, no model drift (session 3). The full pytest suite also runs on PostgreSQL in CI (`TEST_DATABASE_URL`, session 3).
 - [x] Frontend e2e tests committed and run in CI (Playwright, D24, session 3; supersedes the ad hoc jsdom test).
 - [ ] Redis-backed rate limiter (current one is in-memory, single process); configure `--proxy-headers`/`--forwarded-allow-ips` behind a proxy.
-- [ ] TLS + HSTS reverse proxy config for production; make `API_BASE_URL` and nginx CSP `connect-src` configurable per environment.
+- [x] `API_BASE_URL` and nginx CSP `connect-src` configurable per environment via `API_ORIGIN` (D26). Not yet verified by a CI image build.
+- [ ] TLS + HSTS reverse proxy config for production.
 - [x] Access tokens are revoked on password change/reset, role change, deactivation and MFA removal (token versioning, D22). Still open: logout does not revoke the current access token (≤15 min); serialize refresh across browser tabs.
 - [ ] DB least privilege (separate migration user vs app user); Docker `HEALTHCHECK` for api; pin Docker images by digest. (CodeQL and Actions pinned by SHA: done in session 3.)
 - [ ] SLA: business hours/holidays, configurable policies; ticket edit/delete UX; user list > 100 staff in assignee dropdown (limit=100 hard-coded in `views/ticket.js`).

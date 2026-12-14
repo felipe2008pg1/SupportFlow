@@ -12,6 +12,11 @@ services:
 
   web:
     build: ./frontend
+    environment:
+      # Origin of the API as the browser reaches it (scheme://host[:port], no
+      # trailing slash). Feeds the CSP connect-src and the generated /js/config.js.
+      # The web origin itself must be listed in ALLOWED_ORIGINS (backend/.env).
+      API_ORIGIN: ${API_ORIGIN:-http://localhost:8000}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

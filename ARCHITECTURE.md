@@ -55,7 +55,7 @@ First response / resolution: critical 15m/4h, high 1h/8h, medium 4h/24h, low 8h/
 `GET /analytics/summary?days=1..365` (staff; technician scoped to visible tickets) · `GET /health`.
 
 ## Frontend
-Hash router in `js/main.js` (`#/login`, `#/tickets`, `#/tickets/new`, `#/tickets/<uuid>`, `#/analytics`, `#/users`, `#/account`). `js/api.js`: `API_BASE_URL` hard-coded `http://localhost:8000`, token in memory, single-flight refresh on 401, `credentials: "include"`. UI permission checks are hints only; the server enforces. nginx CSP: `default-src 'self'; connect-src 'self' http://localhost:8000; form-action 'self'; frame-ancestors 'none'` (hard-coded origin).
+Hash router in `js/main.js` (`#/login`, `#/tickets`, `#/tickets/new`, `#/tickets/<uuid>`, `#/analytics`, `#/users`, `#/account`). `js/api.js`: `API_BASE_URL` imported from `js/config.js` (dev default `http://localhost:8000`; in Docker nginx serves a generated `/js/config.js` from `API_ORIGIN`), token in memory, single-flight refresh on 401, `credentials: "include"`. UI permission checks are hints only; the server enforces. nginx CSP: `default-src 'self'; connect-src 'self' ${API_ORIGIN}; form-action 'self'; frame-ancestors 'none'` (`frontend/nginx.conf` is a template rendered at container start from `API_ORIGIN`, default `http://localhost:8000`).
 
 ## Config (`backend/.env`, see `.env.example`)
 ENVIRONMENT, DEBUG, ALLOWED_ORIGINS, ALLOWED_HOSTS(default localhost,127.0.0.1), DATABASE_URL, SECRET_KEY(≥32, placeholders rejected), ACCESS_TOKEN_EXPIRE_MINUTES(1–60), REFRESH_TOKEN_EXPIRE_DAYS(1–30), MFA_ENCRYPTION_KEY (Fernet; required in production), MFA_ENCRYPTION_KEYS_PREVIOUS (rotation, decrypt-only), MFA_ISSUER, MFA_REQUIRED_FOR_STAFF, POSTGRES_USER/PASSWORD/DB (compose only).

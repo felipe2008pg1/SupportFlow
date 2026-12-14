@@ -7,7 +7,11 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(fileURLToPath(new URL("../frontend/", import.meta.url)));
 const nginx = await readFile(join(root, "nginx.conf"), "utf8");
-const csp = nginx.match(/add_header\s+Content-Security-Policy\s+"([^"]+)"/)?.[1];
+const apiOrigin = process.env.API_ORIGIN ?? "http://localhost:8000";
+// nginx.conf is a template; render the one placeholder the way the container does.
+const csp = nginx
+  .match(/add_header\s+Content-Security-Policy\s+"([^"]+)"/)?.[1]
+  ?.replaceAll("${API_ORIGIN}", apiOrigin);
 if (!csp) throw new Error("Content-Security-Policy not found in frontend/nginx.conf");
 
 const TYPES = {

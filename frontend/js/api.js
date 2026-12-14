@@ -1,5 +1,4 @@
-// API base URL is hardcoded for local development (see nginx.conf CSP connect-src).
-const API_BASE_URL = "http://localhost:8000";
+import { API_BASE_URL } from "./config.js";
 
 export class ApiError extends Error {
   constructor(status, message) {

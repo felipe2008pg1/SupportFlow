@@ -42,7 +42,7 @@ Method: manual code review, static analysis (`bandit`), dependency auditing (`pi
 9. **Docker images are pinned by tag, not by digest.** (GitHub Actions are pinned by SHA.)
 10. **No network-layer DDoS protection** (WAF/CDN) or automated backups.
 11. **SQLite (development) does not support row-level locking;** race condition protections apply to PostgreSQL.
-12. **CSP `connect-src` is hardcoded to `http://localhost:8000`;** update it before deployment.
+12. **CSP `connect-src` and the API URL come from `API_ORIGIN`** (default `http://localhost:8000`); set it to the real API origin before deployment. The value is operator-controlled and not validated: it must be a plain `scheme://host[:port]` origin.
 
 ## 4. Recommendations
 
