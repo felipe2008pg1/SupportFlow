@@ -1,4 +1,4 @@
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 
 COPY index.html /usr/share/nginx/html/
 COPY css /usr/share/nginx/html/css
