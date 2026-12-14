@@ -17,11 +17,11 @@
 - [ ] Password-reset by e-mail + e-mail notifications (new comment, status change, SLA at risk). Needs mail provider config.
 - [ ] Ticket attachments (validate type/size, store outside web root, AV scan).
 - [x] CI `postgres` job: migrations up, last migration reversible, no model drift (session 3). The full pytest suite also runs on PostgreSQL in CI (`TEST_DATABASE_URL`, session 3).
-- [ ] Commit the frontend e2e test (jsdom, runs against real API on SQLite) into the repo + CI; it currently exists only in the assistant sandbox.
+- [x] Frontend e2e tests committed and run in CI (Playwright, D24, session 3; supersedes the ad hoc jsdom test).
 - [ ] Redis-backed rate limiter (current one is in-memory, single process); configure `--proxy-headers`/`--forwarded-allow-ips` behind a proxy.
 - [ ] TLS + HSTS reverse proxy config for production; make `API_BASE_URL` and nginx CSP `connect-src` configurable per environment.
-- [ ] Revoke/denylist current access token on password change (today valid ≤15 min); serialize refresh across browser tabs.
-- [ ] DB least privilege (separate migration user vs app user); Docker `HEALTHCHECK` for api; pin images by digest and Actions by SHA; CodeQL.
+- [x] Access tokens are revoked on password change/reset, role change, deactivation and MFA removal (token versioning, D22). Still open: logout does not revoke the current access token (≤15 min); serialize refresh across browser tabs.
+- [ ] DB least privilege (separate migration user vs app user); Docker `HEALTHCHECK` for api; pin Docker images by digest. (CodeQL and Actions pinned by SHA: done in session 3.)
 - [ ] SLA: business hours/holidays, configurable policies; ticket edit/delete UX; user list > 100 staff in assignee dropdown (limit=100 hard-coded in `views/ticket.js`).
 - [x] `bandit`/`pip-audit` pinned in `requirements-dev.txt` (session 3).
 

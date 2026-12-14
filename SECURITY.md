@@ -1,7 +1,7 @@
 # Security Report — SupportFlow
 
 Scope: API (FastAPI), database (PostgreSQL/SQLite), frontend (plain HTML/JS), Docker, and CI.  
-Method: manual code review, static analysis (`bandit`), dependency auditing (`pip-audit`), 104 automated tests (including unauthorized access, sessions, XSS, CORS, and rate limits), and migration and query tests against a real PostgreSQL database. Status: **personal/study project, not yet independently audited**.
+Method: manual code review, static analysis (`bandit`), dependency auditing (`pip-audit`), over 200 automated tests (including unauthorized access, sessions, XSS, CORS, and rate limits), and migration and query tests against a real PostgreSQL database. Status: **personal/study project, not yet independently audited**.
 
 ## 1. Vulnerabilities Found and Fixed
 
@@ -39,7 +39,7 @@ Method: manual code review, static analysis (`bandit`), dependency auditing (`pi
 6. **Two browser tabs refreshing the session simultaneously** may trigger reuse detection and log the user out (a side effect of the security mechanism).
 7. **Database uses a single user** that owns the schema. A separate user for migrations and a lower-privilege user for the application are recommended.
 8. **Secrets stored in a `.env` file:** use a secrets manager in production.
-9. **Docker images and GitHub Actions are pinned by tag, not by digest/SHA.**
+9. **Docker images are pinned by tag, not by digest.** (GitHub Actions are pinned by SHA.)
 10. **No network-layer DDoS protection** (WAF/CDN) or automated backups.
 11. **SQLite (development) does not support row-level locking;** race condition protections apply to PostgreSQL.
 12. **CSP `connect-src` is hardcoded to `http://localhost:8000`;** update it before deployment.
@@ -48,7 +48,7 @@ Method: manual code review, static analysis (`bandit`), dependency auditing (`pi
 
 - Before deployment: TLS + HSTS, `ENVIRONMENT=production`, actual `ALLOWED_HOSTS`/`ALLOWED_ORIGINS` values, a unique `SECRET_KEY`, and Redis-based rate limiting.
 - Rotate `MFA_ENCRYPTION_KEY` (MultiFernet) and implement email-based password recovery.
-- Pin images by digest and *GitHub Actions* by SHA; enable *secret scanning* and *code scanning* (CodeQL) on GitHub.
+- Pin Docker images by digest; enable *secret scanning* on GitHub (CodeQL code scanning is already configured).
 - Conduct an independent penetration test before handling real third-party data.
 - Attachments (if added): validate file types and sizes, store files outside the web root, and scan them with antivirus software.
 

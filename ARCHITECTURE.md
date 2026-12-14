@@ -4,16 +4,17 @@
 ```
 backend/app/
   main.py            app factory, middleware, routers, ServiceError handler, /health
-  api/               HTTP layer only: auth.py users.py mfa.py tickets.py analytics.py deps.py (get_current_user, require_roles)
-  services/          business rules + authorization: auth.py users.py mfa.py tickets.py analytics.py errors.py
+  api/               HTTP layer only: auth.py users.py mfa.py tickets.py analytics.py system.py (health probes) deps.py (get_current_user, require_roles)
+  services/          business rules + authorization: auth.py users.py mfa.py tickets.py analytics.py export.py errors.py
   schemas/           Pydantic I/O models (extra=forbid): auth user mfa ticket analytics
   models/            SQLAlchemy: user.py (User, Role) mfa.py (MfaRecoveryCode) refresh_token.py ticket.py (Ticket, TicketComment, TicketEvent, enums)
-  core/              config.py security.py(argon2) tokens.py(JWT access/mfa/refresh) totp.py crypto.py(Fernet) ratelimit.py sla.py middleware.py
+  core/              config.py security.py(argon2) tokens.py(JWT access/mfa/refresh) totp.py crypto.py(Fernet, MultiFernet) qr.py ratelimit.py sla.py middleware.py logging_config.py
   db/                base.py session.py(engine, get_db) types.py(GUID, works on PG+SQLite)
-  cli.py             create-admin
-backend/migrations/versions/  0001 users · 0002 refresh_tokens · 0003 tickets+comments+events · 0004 ticket SLA columns · 0005 MFA
-backend/tests/       152 tests (SQLite in-memory; fixture `client` overrides get_db; helpers: Actor in test_tickets.py, edit/now in test_sla.py)
-frontend/            index.html, css/style.css, js/{main,api,dom,ui}.js, js/views/{login,tickets,ticket,analytics,users,account}.js, nginx.conf
+  cli.py             create-admin, reset-mfa, rotate-mfa-keys
+backend/migrations/versions/  0001 users · 0002 refresh_tokens · 0003 tickets+comments+events · 0004 ticket SLA columns · 0005 MFA · 0006 users.token_version
+backend/tests/       211 tests (SQLite in-memory by default, PostgreSQL via `TEST_DATABASE_URL`; fixture `client` overrides get_db; helpers: Actor in test_tickets.py, edit/now in test_sla.py)
+e2e/                 Playwright browser tests (7) against the real API + CSP-faithful static server (D24)
+frontend/            index.html, css/style.css, js/{main,api,dom,ui,qr}.js, js/views/{login,tickets,ticket,analytics,users,account}.js, nginx.conf
 docker-compose.yml   db(postgres:16.4-alpine, no host port) · api(:8000) · web(:8080); host ports bound to 127.0.0.1
 ```
 Flow: `api/*` (parse/validate, deps) → `services/*` (rules, authz, audit logging, commit) → `models`. Domain errors are `ServiceError` subclasses
@@ -60,5 +61,5 @@ Hash router in `js/main.js` (`#/login`, `#/tickets`, `#/tickets/new`, `#/tickets
 ENVIRONMENT, DEBUG, ALLOWED_ORIGINS, ALLOWED_HOSTS(default localhost,127.0.0.1), DATABASE_URL, SECRET_KEY(≥32, placeholders rejected), ACCESS_TOKEN_EXPIRE_MINUTES(1–60), REFRESH_TOKEN_EXPIRE_DAYS(1–30), MFA_ENCRYPTION_KEY (Fernet; required in production), MFA_ENCRYPTION_KEYS_PREVIOUS (rotation, decrypt-only), MFA_ISSUER, MFA_REQUIRED_FOR_STAFF, POSTGRES_USER/PASSWORD/DB (compose only).
 
 ## Testing/CI
-pytest on SQLite only. PostgreSQL paths (migrations 0001–0004 incl. backfill, analytics `extract(epoch…)`, `date()`, FOR UPDATE) were verified **manually** once, not in CI. Frontend e2e (jsdom + real API) was run ad hoc in the assistant sandbox and is **not in the repo**. CI: ruff, bandit, pip-audit, pytest, frontend syntax + unsafe-DOM-sink grep.
+pytest runs on SQLite (default) and on PostgreSQL 16 in CI (`TEST_DATABASE_URL`; DB name must contain "test"). CI jobs: `backend` (ruff, bandit, pip-audit, pytest), `postgres` (migrations up, last migration reversible, no model drift, full suite on PG), `e2e` (Playwright, D24), `frontend` (syntax + unsafe-DOM-sink grep); plus CodeQL and Dependabot. Actions are pinned by SHA.
 - Tickets list query params: `status, priority, assigned_to_me, unassigned, assignee_id, overdue, q (≤100), created_from, created_to (YYYY-MM-DD), sort (created_at|updated_at|priority), order (asc|desc), limit, offset`. `GET /tickets/export.csv` (staff) takes the same filters.
