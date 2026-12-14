@@ -1,3 +1,4 @@
+import ipaddress
 from functools import lru_cache
 from typing import List, Literal
 
@@ -67,6 +68,12 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     # None (default) = JSON lines in production, readable text otherwise.
     log_format: Literal["text", "json"] | None = Field(default=None)
+    # Proxies whose X-Forwarded-For/-Proto headers uvicorn may trust, so the client IP used
+    # for rate limiting and audit logs is the real one. uvicorn reads this same variable
+    # itself; it is declared here so a bad value fails fast at startup. Only IP addresses or
+    # CIDR networks of the reverse proxy: never "*" or a /0 network, which would let any
+    # client spoof its IP and dodge the per-IP login limiter.
+    forwarded_allow_ips: str = Field(default="127.0.0.1,::1")
     # Label shown in authenticator apps.
     mfa_issuer: str = Field(default="SupportFlow", min_length=1, max_length=64, pattern=r"^[A-Za-z0-9 ._-]+$")
 
@@ -108,6 +115,23 @@ class Settings(BaseSettings):
                 Fernet(key.encode())
             except (ValueError, TypeError) as exc:
                 raise ValueError(f"{info.field_name.upper()} must contain valid Fernet keys") from exc
+        return v
+
+    @field_validator("forwarded_allow_ips")
+    @classmethod
+    def forwarded_allow_ips_are_specific_networks(cls, v: str) -> str:
+        entries = [e.strip() for e in v.split(",") if e.strip()]
+        if not entries:
+            raise ValueError("FORWARDED_ALLOW_IPS must list at least one IP address or network")
+        for entry in entries:
+            try:
+                network = ipaddress.ip_network(entry, strict=False)
+            except ValueError as exc:
+                raise ValueError(
+                    "FORWARDED_ALLOW_IPS entries must be IP addresses or CIDR networks"
+                ) from exc
+            if network.prefixlen == 0:
+                raise ValueError("FORWARDED_ALLOW_IPS must not trust every address (/0)")
         return v
 
     @model_validator(mode="after")

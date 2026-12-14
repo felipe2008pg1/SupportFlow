@@ -33,7 +33,7 @@ Method: manual code review, static analysis (`bandit`), dependency auditing (`pi
 
 1. **HTTPS/HSTS are not configured in the repository.** A TLS-enabled proxy (with HSTS) is mandatory in production; only then does the `Secure` cookie attribute take effect.
 2. **In-memory rate limiting:** applies to a single process and resets on restart. Multiple replicas require shared storage (e.g., Redis).
-3. **Client IP behind a proxy:** without `--proxy-headers`/`--forwarded-allow-ips` configured, IP-based rate limiting would see the proxy's IP address.
+3. **Client IP behind a proxy:** uvicorn trusts `X-Forwarded-For` only from the addresses in `FORWARDED_ALLOW_IPS` (default: loopback). Behind a reverse proxy, set it to the proxy's address or network; otherwise every client shares the proxy's IP in rate limiting and audit logs. `*` and `/0` networks are rejected at startup because they would let any client spoof its IP. The limiter itself is still in-memory (risk 2).
 4. **MFA (TOTP) is mandatory for technicians/admins in production** (`MFA_REQUIRED_FOR_STAFF`); first-time enrolment is protected only by the password (D19), and there is no "forgot password" flow (password resets are performed by an admin).
 5. **Logout does not invalidate the current access token** (valid for up to 15 minutes). Password changes/resets, MFA removal, role changes and deactivation revoke access tokens immediately (token versioning, D22).
 6. **Two browser tabs refreshing the session simultaneously** may trigger reuse detection and log the user out (a side effect of the security mechanism).

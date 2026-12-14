@@ -12,7 +12,7 @@ backend/app/
   db/                base.py session.py(engine, get_db) types.py(GUID, works on PG+SQLite)
   cli.py             create-admin, reset-mfa, rotate-mfa-keys
 backend/migrations/versions/  0001 users · 0002 refresh_tokens · 0003 tickets+comments+events · 0004 ticket SLA columns · 0005 MFA · 0006 users.token_version
-backend/tests/       211 tests (SQLite in-memory by default, PostgreSQL via `TEST_DATABASE_URL`; fixture `client` overrides get_db; helpers: Actor in test_tickets.py, edit/now in test_sla.py)
+backend/tests/       226 tests (SQLite in-memory by default, PostgreSQL via `TEST_DATABASE_URL`; fixture `client` overrides get_db; helpers: Actor in test_tickets.py, edit/now in test_sla.py)
 e2e/                 Playwright browser tests (7) against the real API + CSP-faithful static server (D24)
 frontend/            index.html, css/style.css, js/{main,api,dom,ui,qr}.js, js/views/{login,tickets,ticket,analytics,users,account}.js, nginx.conf
 docker-compose.yml   db(postgres:16.4-alpine, no host port) · api(:8000) · web(:8080); host ports bound to 127.0.0.1
@@ -58,7 +58,7 @@ First response / resolution: critical 15m/4h, high 1h/8h, medium 4h/24h, low 8h/
 Hash router in `js/main.js` (`#/login`, `#/tickets`, `#/tickets/new`, `#/tickets/<uuid>`, `#/analytics`, `#/users`, `#/account`). `js/api.js`: `API_BASE_URL` imported from `js/config.js` (dev default `http://localhost:8000`; in Docker nginx serves a generated `/js/config.js` from `API_ORIGIN`), token in memory, single-flight refresh on 401, `credentials: "include"`. UI permission checks are hints only; the server enforces. nginx CSP: `default-src 'self'; connect-src 'self' ${API_ORIGIN}; form-action 'self'; frame-ancestors 'none'` (`frontend/nginx.conf` is a template rendered at container start from `API_ORIGIN`, default `http://localhost:8000`).
 
 ## Config (`backend/.env`, see `.env.example`)
-ENVIRONMENT, DEBUG, ALLOWED_ORIGINS, ALLOWED_HOSTS(default localhost,127.0.0.1), DATABASE_URL, SECRET_KEY(≥32, placeholders rejected), ACCESS_TOKEN_EXPIRE_MINUTES(1–60), REFRESH_TOKEN_EXPIRE_DAYS(1–30), MFA_ENCRYPTION_KEY (Fernet; required in production), MFA_ENCRYPTION_KEYS_PREVIOUS (rotation, decrypt-only), MFA_ISSUER, MFA_REQUIRED_FOR_STAFF, POSTGRES_USER/PASSWORD/DB (compose only).
+ENVIRONMENT, DEBUG, ALLOWED_ORIGINS, ALLOWED_HOSTS(default localhost,127.0.0.1), DATABASE_URL, SECRET_KEY(≥32, placeholders rejected), ACCESS_TOKEN_EXPIRE_MINUTES(1–60), REFRESH_TOKEN_EXPIRE_DAYS(1–30), MFA_ENCRYPTION_KEY (Fernet; required in production), MFA_ENCRYPTION_KEYS_PREVIOUS (rotation, decrypt-only), MFA_ISSUER, MFA_REQUIRED_FOR_STAFF, FORWARDED_ALLOW_IPS (trusted proxies for X-Forwarded-For; IP/CIDR only, default loopback; read by uvicorn, validated by Settings), POSTGRES_USER/PASSWORD/DB (compose only).
 
 ## Testing/CI
 pytest runs on SQLite (default) and on PostgreSQL 16 in CI (`TEST_DATABASE_URL`; DB name must contain "test"). CI jobs: `backend` (ruff, bandit, pip-audit, pytest), `postgres` (migrations up, last migration reversible, no model drift, full suite on PG), `e2e` (Playwright, D24), `frontend` (syntax + unsafe-DOM-sink grep); plus CodeQL and Dependabot. Actions are pinned by SHA.

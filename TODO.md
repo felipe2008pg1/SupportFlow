@@ -18,7 +18,8 @@
 - [ ] Ticket attachments (validate type/size, store outside web root, AV scan).
 - [x] CI `postgres` job: migrations up, last migration reversible, no model drift (session 3). The full pytest suite also runs on PostgreSQL in CI (`TEST_DATABASE_URL`, session 3).
 - [x] Frontend e2e tests committed and run in CI (Playwright, D24, session 3; supersedes the ad hoc jsdom test).
-- [ ] Redis-backed rate limiter (current one is in-memory, single process); configure `--proxy-headers`/`--forwarded-allow-ips` behind a proxy.
+- [ ] Redis-backed rate limiter (current one is in-memory, single process).
+- [x] `FORWARDED_ALLOW_IPS` validated at startup, `--proxy-headers` explicit in the Dockerfile (D27). Set it to the proxy's address/network once a reverse proxy exists (docker-compose has none yet).
 - [x] `API_BASE_URL` and nginx CSP `connect-src` configurable per environment via `API_ORIGIN` (D26). Not yet verified by a CI image build.
 - [ ] TLS + HSTS reverse proxy config for production.
 - [x] Access tokens are revoked on password change/reset, role change, deactivation and MFA removal (token versioning, D22). Still open: logout does not revoke the current access token (≤15 min); serialize refresh across browser tabs.
