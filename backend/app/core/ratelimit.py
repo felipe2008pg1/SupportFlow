@@ -1,13 +1,19 @@
+import logging
 import threading
 import time
+import uuid
 from collections import deque
 
+import redis
 
-class FailureLimiter:
+logger = logging.getLogger("supportflow")
+
+
+class MemoryLimiter:
     """In-memory sliding-window counter of failed attempts.
 
-    Single-process only. Replace with a shared store (e.g. Redis) before
-    running more than one API worker/replica.
+    Single-process only: used in development and tests. Production uses RedisBackend
+    (see FailureLimiter) so every worker/replica shares the same counters.
     """
 
     _MAX_KEYS = 10_000

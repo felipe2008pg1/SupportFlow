@@ -18,7 +18,7 @@
 - [ ] Ticket attachments (validate type/size, store outside web root, AV scan).
 - [x] CI `postgres` job: migrations up, last migration reversible, no model drift (session 3). The full pytest suite also runs on PostgreSQL in CI (`TEST_DATABASE_URL`, session 3).
 - [x] Frontend e2e tests committed and run in CI (Playwright, D24, session 3; supersedes the ad hoc jsdom test).
-- [ ] Redis-backed rate limiter (current one is in-memory, single process).
+- [x] Redis-backed rate limiter, required in production, fail closed (D28). Not yet exercised in a real deployment: the compose `redis` service is unverified (no Docker on the dev machine) and there is still no reverse proxy/TLS.
 - [x] `FORWARDED_ALLOW_IPS` validated at startup, `--proxy-headers` explicit in the Dockerfile (D27). Set it to the proxy's address/network once a reverse proxy exists (docker-compose has none yet).
 - [x] `API_BASE_URL` and nginx CSP `connect-src` configurable per environment via `API_ORIGIN` (D26). Not yet verified by a CI image build.
 - [ ] TLS + HSTS reverse proxy config for production.
@@ -28,7 +28,7 @@
 - [x] `bandit`/`pip-audit` pinned in `requirements-dev.txt` (session 3).
 
 ## Known limitations (documented in SECURITY.md)
-In-memory rate limit · first-login enrolment is password-only (see D19) · no e-mail · SQLite dev mode has no row locks and cannot run migrations · two tabs refreshing simultaneously can log the user out.
+In-memory rate limiter outside production (Redis is required there) · first-login enrolment is password-only (see D19) · no e-mail · SQLite dev mode has no row locks and cannot run migrations · two tabs refreshing simultaneously can log the user out.
 
 ## Done (see CHANGELOG_AI.md)
 Docker/Alembic · roles · JWT auth w/ refresh rotation · tickets · user management · SLA · analytics · frontend (login, tickets, detail, users, account, analytics) · TOTP MFA (enforced for staff in production; session 2) · hardening (Host allow-list, body limit, no-store, CORS PATCH, CSP form-action) · CI + Dependabot · SECURITY.md.

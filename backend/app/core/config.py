@@ -1,6 +1,7 @@
 import ipaddress
 from functools import lru_cache
 from typing import List, Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -74,6 +75,13 @@ class Settings(BaseSettings):
     # CIDR networks of the reverse proxy: never "*" or a /0 network, which would let any
     # client spoof its IP and dodge the per-IP login limiter.
     forwarded_allow_ips: str = Field(default="127.0.0.1,::1")
+    # Shared store for the rate limiters: redis://:password@host:6379/0 (or rediss:// for TLS).
+    # Required in production, where several workers/replicas must share one set of counters.
+    # Empty = per-process memory (development and tests only).
+    redis_url: str = Field(default="")
+    # Never read by the application: only the docker-compose `redis` service uses it (it must
+    # match the password inside REDIS_URL). Declared because extra="forbid" parses the same .env.
+    redis_password: str = Field(default="")
     # Label shown in authenticator apps.
     mfa_issuer: str = Field(default="SupportFlow", min_length=1, max_length=64, pattern=r"^[A-Za-z0-9 ._-]+$")
 
@@ -133,6 +141,29 @@ class Settings(BaseSettings):
             if network.prefixlen == 0:
                 raise ValueError("FORWARDED_ALLOW_IPS must not trust every address (/0)")
         return v
+
+    @field_validator("redis_url")
+    @classmethod
+    def redis_url_is_a_redis_url(cls, v: str) -> str:
+        if not v:
+            return v
+        try:
+            parts = urlsplit(v)
+            parts.port  # noqa: B018 - raises ValueError on a malformed port
+        except ValueError as exc:
+            raise ValueError("REDIS_URL is not a valid URL") from exc
+        if parts.scheme not in ("redis", "rediss") or not parts.hostname:
+            raise ValueError("REDIS_URL must look like redis://:password@host:6379/0")
+        return v
+
+    @model_validator(mode="after")
+    def redis_required_in_production(self) -> "Settings":
+        if self.environment == "production":
+            if not self.redis_url:
+                raise ValueError("REDIS_URL is required when ENVIRONMENT=production")
+            if not urlsplit(self.redis_url).password:
+                raise ValueError("REDIS_URL must include a password when ENVIRONMENT=production")
+        return self
 
     @model_validator(mode="after")
     def mfa_key_required_in_production(self) -> "Settings":

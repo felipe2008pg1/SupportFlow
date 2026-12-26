@@ -8,6 +8,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     restart: unless-stopped
 
   web:
@@ -38,6 +40,30 @@ services:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
       interval: 5s
       timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4.2-alpine
+    # Rate-limit counters only: no persistence (they expire in 15 minutes anyway), memory
+    # capped, noeviction so a full store makes the API fail closed instead of silently
+    # dropping counters. No host port: reachable only from the "api" service. Refuses to
+    # start without REDIS_PASSWORD (same value as inside REDIS_URL in backend/.env).
+    env_file:
+      - ./backend/.env
+    command:
+      - sh
+      - -c
+      - exec redis-server --requirepass "$${REDIS_PASSWORD:?REDIS_PASSWORD is required}" --save "" --appendonly no --maxmemory 128mb --maxmemory-policy noeviction
+    user: redis
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
       retries: 5
     restart: unless-stopped
 

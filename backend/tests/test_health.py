@@ -24,6 +24,7 @@ def test_docs_disabled_when_environment_is_production(monkeypatch) -> None:
     monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.setenv("DEBUG", "false")
     monkeypatch.setenv("MFA_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    monkeypatch.setenv("REDIS_URL", "redis://:test-password@localhost:6379/0")
 
     from app.core.config import get_settings
 

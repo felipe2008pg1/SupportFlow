@@ -4,6 +4,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api import analytics, auth, mfa, system, tickets, users
+from app.core import ratelimit
 from app.core.config import get_settings
 from app.core.logging_config import configure_logging
 from app.core.middleware import (
@@ -15,6 +16,7 @@ from app.services.errors import ServiceError
 
 settings = get_settings()
 configure_logging(settings.log_level, settings.effective_log_format)
+ratelimit.configure(settings.redis_url or None)
 
 # Docs are exposed only outside production to reduce reconnaissance surface
 # (endpoint enumeration, schema disclosure) for unauthenticated actors.
