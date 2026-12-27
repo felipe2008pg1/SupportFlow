@@ -12,7 +12,7 @@ backend/app/
   db/                base.py session.py(engine, get_db) types.py(GUID, works on PG+SQLite)
   cli.py             create-admin, reset-mfa, rotate-mfa-keys
 backend/migrations/versions/  0001 users · 0002 refresh_tokens · 0003 tickets+comments+events · 0004 ticket SLA columns · 0005 MFA · 0006 users.token_version
-backend/tests/       226 tests (SQLite in-memory by default, PostgreSQL via `TEST_DATABASE_URL`; fixture `client` overrides get_db; helpers: Actor in test_tickets.py, edit/now in test_sla.py)
+backend/tests/       243 tests (SQLite in-memory by default, PostgreSQL via `TEST_DATABASE_URL`; 5 Redis tests need `TEST_REDIS_URL` and are skipped without it; fixture `client` overrides get_db; helpers: Actor in test_tickets.py, edit/now in test_sla.py)
 e2e/                 Playwright browser tests (7) against the real API + CSP-faithful static server (D24)
 frontend/            index.html, css/style.css, js/{main,api,dom,ui,qr}.js, js/views/{login,tickets,ticket,analytics,users,account}.js, nginx.conf
 docker-compose.yml   db(postgres:16.4-alpine, no host port) · api(:8000) · web(:8080); host ports bound to 127.0.0.1
