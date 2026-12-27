@@ -18,9 +18,9 @@
 - [ ] Ticket attachments (validate type/size, store outside web root, AV scan).
 - [x] CI `postgres` job: migrations up, last migration reversible, no model drift (session 3). The full pytest suite also runs on PostgreSQL in CI (`TEST_DATABASE_URL`, session 3).
 - [x] Frontend e2e tests committed and run in CI (Playwright, D24, session 3; supersedes the ad hoc jsdom test).
-- [x] Redis-backed rate limiter, required in production, fail closed (D28). Not yet exercised in a real deployment: the compose `redis` service is unverified (no Docker on the dev machine) and there is still no reverse proxy/TLS.
+- [x] Redis-backed rate limiter, required in production, fail closed (D28). The compose `redis` service and the limiter are verified end to end by the `compose-smoke` job (D29); not yet exercised in a real deployment, and there is still no reverse proxy/TLS.
 - [x] `FORWARDED_ALLOW_IPS` validated at startup, `--proxy-headers` explicit in the Dockerfile (D27). Set it to the proxy's address/network once a reverse proxy exists (docker-compose has none yet).
-- [x] `API_BASE_URL` and nginx CSP `connect-src` configurable per environment via `API_ORIGIN` (D26). Not yet verified by a CI image build.
+- [x] `API_BASE_URL` and nginx CSP `connect-src` configurable per environment via `API_ORIGIN` (D26). Verified in CI by the `compose-smoke` job (D29).
 - [ ] TLS + HSTS reverse proxy config for production.
 - [x] Access tokens are revoked on password change/reset, role change, deactivation and MFA removal (token versioning, D22). Still open: logout does not revoke the current access token (≤15 min); serialize refresh across browser tabs.
 - [ ] DB least privilege (separate migration user vs app user); Docker `HEALTHCHECK` for api; pin Docker images by digest. (CodeQL and Actions pinned by SHA: done in session 3.)

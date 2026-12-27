@@ -30,7 +30,7 @@ uvicorn app.main:app --reload --port 8000
 # (empty by default => browser CORS errors), MFA_REQUIRED_FOR_STAFF=true (forces enrolment).
 # Frontend: cd frontend; python -m http.server 8080
 ```
-Frontend syntax check: `node --check` each file in `frontend/js`. Docker: `docker compose up -d --build` (needs `backend/.env`; `setup.ps1` generates it).
+Frontend syntax check: `node --check` each file in `frontend/js`. Docker: `docker compose up -d --build` (needs `backend/.env`; `setup.ps1` generates it). The dev machine (Windows) has no Python, Node or Docker on PATH: every check runs in CI (`compose-smoke` covers Docker changes), so verify by pushing and reading Actions. After a multi-edit change, give the user a check that proves each edit landed (`git hash-object` against the sandbox, or `Select-String`) before committing. To debug a red CI, clone the pushed commit in the sandbox and run ruff/pytest there; the public GitHub API shows the failing job/step but not logs and rate-limits quickly.
 
 ## Rules (do not break)
 1. **Authorization lives in the service layer**: row visibility is applied *inside every ticket query* (`visible_to` in `services/tickets.py`). Unseen/missing tickets both return 404. Never add a ticket query without it.
