@@ -142,3 +142,77 @@ jobs:
           if grep -rnE "innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(" frontend/js; then
             echo "Unsafe DOM sink found"; exit 1
           fi
+
+  compose-smoke:
+    # Builds the real images and starts the whole stack. Nothing else in CI exercises the
+    # Dockerfiles, the nginx template (API_ORIGIN) or the redis service.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      API_ORIGIN: https://api.example.test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Create backend/.env (production settings, throw-away secrets)
+        run: |
+          pw=$(openssl rand -hex 24)
+          rp=$(openssl rand -hex 24)
+          {
+            echo "ENVIRONMENT=production"
+            echo "DEBUG=false"
+            echo "ALLOWED_ORIGINS=https://app.example.test"
+            echo "ALLOWED_HOSTS=localhost,127.0.0.1"
+            echo "DATABASE_URL=postgresql+psycopg://supportflow:${pw}@db:5432/supportflow"
+            echo "SECRET_KEY=$(openssl rand -hex 32)"
+            echo "MFA_ENCRYPTION_KEY=$(openssl rand -base64 32 | tr '+/' '-_')"
+            echo "POSTGRES_USER=supportflow"
+            echo "POSTGRES_PASSWORD=${pw}"
+            echo "POSTGRES_DB=supportflow"
+            echo "REDIS_PASSWORD=${rp}"
+            echo "REDIS_URL=redis://:${rp}@redis:6379/0"
+          } > backend/.env
+      - name: Build and start the stack
+        run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Migrate the database inside the image
+        run: docker compose run --rm api alembic upgrade head
+      - name: API is ready (database and Redis reachable)
+        run: |
+          curl -fsS --retry 20 --retry-delay 2 --retry-connrefused http://127.0.0.1:8000/health/ready | tee /dev/stderr | grep -q '"status":"ready"'
+      - name: Frontend serves the per-environment config and CSP
+        run: |
+          curl -fsS http://127.0.0.1:8080/js/config.js | tee /dev/stderr | grep -qF 'export const API_BASE_URL = "https://api.example.test";'
+          curl -fsSI http://127.0.0.1:8080/ | tee /dev/stderr | grep -i '^content-security-policy:' | grep -qF "connect-src 'self' https://api.example.test;"
+      - name: Containers do not run as root
+        run: |
+          for s in api web redis; do
+            uid=$(docker compose exec -T "$s" id -u)
+            echo "$s runs as uid $uid"
+            test "$uid" != "0"
+          done
+      - name: Redis requires a password
+        run: |
+          out=$(docker compose exec -T redis redis-cli ping 2>&1 || true)
+          echo "without password: $out"
+          echo "$out" | grep -q NOAUTH
+          docker compose exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping' | grep -q PONG
+      - name: Login rate limiter works through Redis
+        run: |
+          body='{"email":"nobody@example.com","password":"wrongwrongwrong"}'
+          attempt() {
+            curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/auth/login \
+              -H 'Content-Type: application/json' -d "$body"
+          }
+          for i in 1 2 3 4 5; do
+            code=$(attempt)
+            test "$code" = "401" || { echo "attempt $i: expected 401, got $code"; exit 1; }
+          done
+          code=$(attempt)
+          test "$code" = "429" || { echo "attempt 6: expected 429, got $code"; exit 1; }
+          keys=$(docker compose exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli --scan --pattern "sf:rl:*"')
+          echo "$keys"
+          echo "$keys" | grep -q login_by_account
+      - name: Container logs
+        if: failure()
+        run: docker compose logs --no-color --tail 200
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
