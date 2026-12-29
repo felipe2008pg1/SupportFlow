@@ -31,7 +31,7 @@ Method: manual code review, static analysis (`bandit`), dependency auditing (`pi
 
 ## 3. Remaining Risks (Known and Unaddressed)
 
-1. **HTTPS/HSTS are not configured in the repository.** A TLS-enabled proxy (with HSTS) is mandatory in production; only then does the `Secure` cookie attribute take effect.
+1. **TLS/HSTS come from the optional Caddy overlay (`docker-compose.proxy.yml`, D30).** It is mandatory in production: the `Secure` cookie attribute only takes effect over HTTPS. HSTS is `max-age=31536000; includeSubDomains`, deliberately without `preload`. The Caddy container runs as root with only `NET_BIND_SERVICE`; certificates live in the `caddy_data` volume. The API and web host ports are loopback-only: never publish them, the proxy must be the only way in.
 2. **Rate limiting:** shared through Redis, which is required in production (`REDIS_URL` with a password; D28). If Redis is unreachable the limiter fails closed (logins answer 429, `/health/ready` is 503), so an outage cannot be used to brute-force passwords or TOTP codes, at the cost of blocking logins during the outage. Counters are not persisted: a Redis restart resets them. In development and tests the limiter is in-process memory.3. **Client IP behind a proxy:** uvicorn trusts `X-Forwarded-For` only from the addresses in `FORWARDED_ALLOW_IPS` (default: loopback). Behind a reverse proxy, set it to the proxy's address or network; otherwise every client shares the proxy's IP in rate limiting and audit logs. `*` and `/0` networks are rejected at startup because they would let any client spoof its IP. The limiter itself is still in-memory (risk 2).
 4. **MFA (TOTP) is mandatory for technicians/admins in production** (`MFA_REQUIRED_FOR_STAFF`); first-time enrolment is protected only by the password (D19), and there is no "forgot password" flow (password resets are performed by an admin).
 5. **Logout does not invalidate the current access token** (valid for up to 15 minutes). Password changes/resets, MFA removal, role changes and deactivation revoke access tokens immediately (token versioning, D22).
@@ -45,7 +45,7 @@ Method: manual code review, static analysis (`bandit`), dependency auditing (`pi
 
 ## 4. Recommendations
 
-- Before deployment: TLS + HSTS, `ENVIRONMENT=production`, actual `ALLOWED_HOSTS`/`ALLOWED_ORIGINS` values, a unique `SECRET_KEY`, and `REDIS_URL` (required in production).
+- Before deployment: the TLS proxy overlay (real `APP_DOMAIN`/`API_DOMAIN`, DNS pointing at the host, ports 80/443 open), `ENVIRONMENT=production`, actual `ALLOWED_HOSTS`/`ALLOWED_ORIGINS` values, a unique `SECRET_KEY`, and `REDIS_URL` (required in production).
 - Rotate `MFA_ENCRYPTION_KEY` (MultiFernet) and implement email-based password recovery.
 - Pin Docker images by digest; enable *secret scanning* on GitHub (CodeQL code scanning is already configured).
 - Conduct an independent penetration test before handling real third-party data.

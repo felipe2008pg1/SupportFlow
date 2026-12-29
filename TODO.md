@@ -18,10 +18,11 @@
 - [ ] Ticket attachments (validate type/size, store outside web root, AV scan).
 - [x] CI `postgres` job: migrations up, last migration reversible, no model drift (session 3). The full pytest suite also runs on PostgreSQL in CI (`TEST_DATABASE_URL`, session 3).
 - [x] Frontend e2e tests committed and run in CI (Playwright, D24, session 3; supersedes the ad hoc jsdom test).
-- [x] Redis-backed rate limiter, required in production, fail closed (D28). The compose `redis` service and the limiter are verified end to end by the `compose-smoke` job (D29); not yet exercised in a real deployment, and there is still no reverse proxy/TLS.
-- [x] `FORWARDED_ALLOW_IPS` validated at startup, `--proxy-headers` explicit in the Dockerfile (D27). Set it to the proxy's address/network once a reverse proxy exists (docker-compose has none yet).
+- [x] Redis-backed rate limiter, required in production, fail closed (D28). The compose `redis` service and the limiter are verified end to end by the `compose-smoke` job (D29); not yet exercised in a real deployment.
+- [x] `FORWARDED_ALLOW_IPS` validated at startup, `--proxy-headers` explicit in the Dockerfile (D27). The proxy overlay sets it to the proxy's fixed address (D30).
 - [x] `API_BASE_URL` and nginx CSP `connect-src` configurable per environment via `API_ORIGIN` (D26). Verified in CI by the `compose-smoke` job (D29).
-- [ ] TLS + HSTS reverse proxy config for production.
+- [x] TLS + HSTS reverse proxy: Caddy overlay `docker-compose.proxy.yml` (D30), verified in CI by `proxy-smoke`. Not yet used on a real domain.
+- [ ] Deployment runbook (`DEPLOY.md`): server prep, a production `backend/.env` (`setup.ps1` only generates development values), first admin via the CLI, backups of the `pgdata` and `caddy_data` volumes.
 - [x] Access tokens are revoked on password change/reset, role change, deactivation and MFA removal (token versioning, D22). Still open: logout does not revoke the current access token (≤15 min); serialize refresh across browser tabs.
 - [ ] DB least privilege (separate migration user vs app user); Docker `HEALTHCHECK` for api; pin Docker images by digest. (CodeQL and Actions pinned by SHA: done in session 3.)
 - [ ] SLA: business hours/holidays, configurable policies; ticket edit/delete UX; user list > 100 staff in assignee dropdown (limit=100 hard-coded in `views/ticket.js`).

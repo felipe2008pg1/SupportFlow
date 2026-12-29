@@ -1,0 +1,25 @@
+# Edge proxy: automatic HTTPS (Let's Encrypt; Caddy's internal CA for *.localhost names) and HSTS
+# in front of the frontend and the API. Caddy never trusts incoming X-Forwarded-* headers: it
+# overwrites them with what it saw itself, which is what the API relies on (FORWARDED_ALLOW_IPS)
+# to get the real client IP for rate limiting and audit logs.
+{
+	admin off
+	email {$ACME_EMAIL}
+}
+
+(edge) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+}
+
+{$APP_DOMAIN} {
+	import edge
+	reverse_proxy web:8080
+}
+
+{$API_DOMAIN} {
+	import edge
+	reverse_proxy api:8000
+}

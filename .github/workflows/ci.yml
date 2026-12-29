@@ -216,3 +216,65 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose down -v
+
+  proxy-smoke:
+    # Production composition: base file + TLS proxy overlay. Caddy uses its internal CA for
+    # *.localhost names, so no real domain or Let's Encrypt is needed here.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.proxy.yml
+      APP_DOMAIN: app.localhost
+      API_DOMAIN: api.localhost
+      ACME_EMAIL: ci@example.test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Create backend/.env (production settings, throw-away secrets)
+        run: |
+          pw=$(openssl rand -hex 24)
+          rp=$(openssl rand -hex 24)
+          {
+            echo "ENVIRONMENT=production"
+            echo "DEBUG=false"
+            echo "ALLOWED_ORIGINS=https://app.localhost"
+            echo "ALLOWED_HOSTS=api.localhost"
+            echo "DATABASE_URL=postgresql+psycopg://supportflow:${pw}@db:5432/supportflow"
+            echo "SECRET_KEY=$(openssl rand -hex 32)"
+            echo "MFA_ENCRYPTION_KEY=$(openssl rand -base64 32 | tr '+/' '-_')"
+            echo "POSTGRES_USER=supportflow"
+            echo "POSTGRES_PASSWORD=${pw}"
+            echo "POSTGRES_DB=supportflow"
+            echo "REDIS_PASSWORD=${rp}"
+            echo "REDIS_URL=redis://:${rp}@redis:6379/0"
+          } > backend/.env
+      - name: Build and start the stack with the proxy
+        run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Migrate the database inside the image
+        run: docker compose run --rm api alembic upgrade head
+      - name: HTTPS with HSTS, and HTTP redirects to HTTPS
+        run: |
+          curl -ksSI --retry 15 --retry-delay 2 --retry-all-errors --resolve app.localhost:443:127.0.0.1 https://app.localhost/ | tee /dev/stderr | grep -qi '^strict-transport-security: max-age=31536000; includeSubDomains'
+          code=$(curl -s -o /dev/null -w '%{http_code}' --resolve app.localhost:80:127.0.0.1 http://app.localhost/)
+          echo "http -> $code"
+          test "$code" = "308"
+      - name: Frontend config and API are reachable through the proxy
+        run: |
+          curl -ksS --resolve app.localhost:443:127.0.0.1 https://app.localhost/js/config.js | tee /dev/stderr | grep -qF 'export const API_BASE_URL = "https://api.localhost";'
+          curl -ksS --resolve api.localhost:443:127.0.0.1 https://api.localhost/health/ready | tee /dev/stderr | grep -q '"status":"ready"'
+      - name: API sees the client address and ignores a forged X-Forwarded-For
+        run: |
+          curl -ks -o /dev/null -X POST --resolve api.localhost:443:127.0.0.1 https://api.localhost/auth/login \
+            -H 'Content-Type: application/json' -H 'X-Forwarded-For: 203.0.113.50' \
+            -d '{"email":"proxy-test@example.com","password":"wrongwrongwrong"}'
+          sleep 2
+          line=$(docker compose logs --no-color api | grep login_failed | tail -1)
+          echo "$line"
+          echo "$line" | grep -qE 'ip=[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'
+          if echo "$line" | grep -q '203.0.113.50'; then echo "the forged header was trusted"; exit 1; fi
+          if echo "$line" | grep -qE 'ip=172\.30\.0\.2([^0-9]|$)'; then echo "the API sees the proxy address, not the client"; exit 1; fi
+      - name: Container logs
+        if: failure()
+        run: docker compose logs --no-color --tail 200
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v

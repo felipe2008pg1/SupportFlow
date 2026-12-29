@@ -1,0 +1,56 @@
+# Production edge: TLS termination (automatic certificates) and HSTS in front of web and api.
+# Use it on top of the base file; the domains come from the shell or a root .env (see .env.example):
+#   docker compose -f docker-compose.yml -f docker-compose.proxy.yml up -d --build
+# (or export COMPOSE_FILE=docker-compose.yml:docker-compose.proxy.yml).
+# The overlay also derives the API/web settings that depend on the domains, so they are written once.
+services:
+  proxy:
+    image: caddy:2.10.0-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN is required}
+      API_DOMAIN: ${API_DOMAIN:?API_DOMAIN is required}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL is required}
+    volumes:
+      - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and the ACME account: losing them means re-issuing (Let's Encrypt rate limits).
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      default:
+        ipv4_address: 172.30.0.2
+    # Runs as root inside the container, but with only the capability needed to bind 80/443.
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - web
+      - api
+    restart: unless-stopped
+
+  api:
+    environment:
+      # Only the proxy (fixed address below) may set X-Forwarded-For for the API.
+      FORWARDED_ALLOW_IPS: 172.30.0.2
+      ALLOWED_ORIGINS: https://${APP_DOMAIN:?APP_DOMAIN is required}
+      # The localhost entries keep health checks from the host working (the API port is loopback-only).
+      ALLOWED_HOSTS: ${API_DOMAIN:?API_DOMAIN is required},localhost,127.0.0.1
+
+  web:
+    environment:
+      API_ORIGIN: https://${API_DOMAIN:?API_DOMAIN is required}
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  caddy_data:
+  caddy_config:
