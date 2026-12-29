@@ -36,3 +36,6 @@ updates:
       # A major PostgreSQL upgrade needs a dump/restore (or pg_upgrade) plan; CI tests on 16 too.
       - dependency-name: postgres
         update-types: ["version-update:semver-major"]
+      # A major Redis upgrade must be validated against the limiter's Lua scripts (D28); CI runs on 7.
+      - dependency-name: redis
+        update-types: ["version-update:semver-major"]
