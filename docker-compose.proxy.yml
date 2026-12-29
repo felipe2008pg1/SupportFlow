@@ -5,7 +5,7 @@
 # The overlay also derives the API/web settings that depend on the domains, so they are written once.
 services:
   proxy:
-    image: caddy:2.10.0-alpine
+    image: caddy:2.11.9-alpine
     ports:
       - "80:80"
       - "443:443"
