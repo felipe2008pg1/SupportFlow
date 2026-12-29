@@ -44,7 +44,7 @@ services:
     restart: unless-stopped
 
   redis:
-    image: redis:7.4.2-alpine
+    image: redis:7.4.12-alpine
     # Rate-limit counters only: no persistence (they expire in 15 minutes anyway), memory
     # capped, noeviction so a full store makes the API fail closed instead of silently
     # dropping counters. No host port: reachable only from the "api" service. Refuses to
